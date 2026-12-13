@@ -2,12 +2,11 @@
 Public Module TransaksiConfigs
 
     Public Function Peminjaman() As TransaksiConfig
-        Dim perp As String = If(DbSchema.PerpanjanganTersedia, "pm.Jumlah_Perpanjangan", "0")
         Return New TransaksiConfig With {
             .Title = "Peminjaman",
             .PkColumn = "ID_Peminjaman",
             .ListSelect = "SELECT pm.ID_Peminjaman, pm.Tanggal_Peminjaman, pm.Tanggal_Pengembalian, pm.Total_Pinjam, " &
-                          "agt.Nama_Anggota, usr.Nama_User, " & perp & " AS Perpanjangan " &
+                          "agt.Nama_Anggota, usr.Nama_User " &
                           "FROM peminjaman pm " &
                           "INNER JOIN anggota agt ON agt.ID_Anggota = pm.ID_Anggota " &
                           "INNER JOIN `user` usr ON usr.ID_User = pm.ID_User",
@@ -19,8 +18,7 @@ Public Module TransaksiConfigs
                 New GridCol("Tanggal Kembali", "Tanggal_Pengembalian"),
                 New GridCol("Total Pinjam", "Total_Pinjam"),
                 New GridCol("Anggota", "Nama_Anggota"),
-                New GridCol("Petugas", "Nama_User"),
-                New GridCol("Diperpanjang", "Perpanjangan")
+                New GridCol("Petugas", "Nama_User")
             },
             .DetailTitle = "Detail Peminjaman",
             .DetailSql = "SELECT bk.ID_Buku, bk.Judul_Buku, pmd.Jumlah_Pinjam, " & SqlFrag.Sisa("pmd") & " AS Sisa, " &
@@ -35,12 +33,7 @@ Public Module TransaksiConfigs
                 New GridCol("Belum Kembali", "Sisa"),
                 New GridCol("Status", "Status_Peminjaman")
             },
-            .FormFactory = Function(done As Action) New FormPeminjamanBaru(done),
-            .RowActions = New List(Of RowActionDef) From {
-                New RowActionDef With {.Text = "CETAK BUKTI", .Handler = AddressOf BuktiTransaksi.CetakPeminjaman, .Back = Theme.Amber},
-                New RowActionDef With {.Text = "PERPANJANG", .Handler = AddressOf Perpanjangan.Jalankan, .Back = Theme.TealDark, .RefreshAfter = True},
-                New RowActionDef With {.Text = "BATALKAN", .Handler = AddressOf Pembatalan.BatalkanPeminjaman, .Back = Theme.Danger, .AdminOnly = True, .RefreshAfter = True}
-            }
+            .FormFactory = Function(done As Action) New FormPeminjamanBaru(done)
         }
     End Function
 
@@ -69,10 +62,7 @@ Public Module TransaksiConfigs
                 New GridCol("Jumlah Kembali", "Jumlah_Kembali"),
                 New GridCol("Denda (Rp)", "Jumlah_Denda")
             },
-            .FormFactory = Function(done As Action) New FormPengembalianBaru(done),
-            .RowActions = New List(Of RowActionDef) From {
-                New RowActionDef With {.Text = "BATALKAN", .Handler = AddressOf Pembatalan.BatalkanPengembalian, .Back = Theme.Danger, .AdminOnly = True, .RefreshAfter = True}
-            }
+            .FormFactory = Function(done As Action) New FormPengembalianBaru(done)
         }
     End Function
 

@@ -137,7 +137,6 @@ Public Class TransaksiPanel
         pnlDetail.Controls.Add(lblDetail, 0, 0)
         Theme.StyleGrid(gridDetail)
         AddCols(gridDetail, cfg.DetailColumns)
-        GridBadges.Attach(gridDetail, "Status_Peminjaman")
         pnlDetail.Controls.Add(gridDetail, 0, 1)
         t.Controls.Add(pnlDetail, 0, 2)
 

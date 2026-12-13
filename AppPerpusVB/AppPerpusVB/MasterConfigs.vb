@@ -123,8 +123,6 @@ Public Module MasterConfigs
     Public Function Petugas() As MasterConfig
         Return New MasterConfig With {
             .Title = "Petugas",
-            .ExtraButtonText = "RESET PASSWORD",
-            .ExtraButtonAction = AddressOf ResetPassword.Jalankan,
             .Table = "user",
             .PkColumn = "ID_User",
             .IdPrefix = "USR",

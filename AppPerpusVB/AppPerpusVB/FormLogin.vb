@@ -90,7 +90,6 @@ Public Class FormLogin
             Session.NamaUser = r("Nama_User").ToString()
             Session.Username = r("Username").ToString()
             Session.Level = r("Level").ToString()
-            DbSchema.Pastikan()
             DialogResult = DialogResult.OK
         Catch ex As MySqlException
             Theme.Fail("Tidak dapat terhubung ke database." & vbCrLf & vbCrLf &

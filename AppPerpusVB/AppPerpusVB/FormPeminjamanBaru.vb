@@ -377,9 +377,7 @@ Public Class FormPeminjamanBaru
                 End Using
             End Using
 
-            If Theme.Ask("Data peminjaman berhasil disimpan." & vbCrLf & "Cetak bukti peminjaman sekarang?", "Peminjaman Tersimpan") Then
-                BuktiTransaksi.CetakPeminjaman(FindForm(), idBaru)
-            End If
+            Theme.Info("Data peminjaman berhasil disimpan.")
             onDone()
         Catch ex As MySqlException
             Theme.Fail("Data peminjaman gagal disimpan." & vbCrLf & ex.Message)

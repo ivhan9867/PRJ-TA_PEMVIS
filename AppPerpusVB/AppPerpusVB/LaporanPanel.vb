@@ -3,6 +3,28 @@ Imports System.IO
 Imports System.Text
 Imports MySqlConnector
 
+Public Enum ColAlign
+    Kiri
+    Tengah
+    Kanan
+End Enum
+
+Public Class ReportColumn
+    Public ReadOnly Header As String
+    Public ReadOnly Source As String
+    Public ReadOnly Weight As Single
+    Public ReadOnly Align As ColAlign
+    Public Property IsImage As Boolean = False
+    Public Property NumFormat As String = ""
+
+    Public Sub New(header As String, source As String, weight As Single, Optional align As ColAlign = ColAlign.Kiri)
+        Me.Header = header
+        Me.Source = source
+        Me.Weight = weight
+        Me.Align = align
+    End Sub
+End Class
+
 ''' <summary>Item combo berisi nilai (id) dan teks tampilan, tanpa data-binding.</summary>
 Friend Class ComboItem
     Public ReadOnly Value As String
@@ -76,9 +98,7 @@ Public Class LaporanPanel
     Private ReadOnly txtSearch As New TextBox With {.Width = 240, .PlaceholderText = "Pencarian", .Font = Theme.BaseFont}
     Private ReadOnly combos As New List(Of ComboBox)()
     Private ReadOnly lblSummary As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = Theme.BoldFont, .Anchor = AnchorStyles.Left}
-    Private ReadOnly btnPrint As Button = Theme.MakeButton("PRATINJAU / CETAK", Theme.Teal, 190)
-    Private ReadOnly btnCsv As Button = Theme.MakeButton("EKSPOR CSV", Theme.Gray, 140)
-    Private ReadOnly btnKartu As Button = Theme.MakeButton("CETAK KARTU", Theme.Amber, 150)
+    Private ReadOnly btnCsv As Button = Theme.MakeButton("EKSPOR CSV", Theme.Teal, 140)
 
     Private data As DataTable = Nothing
     Private ReadOnly rows As New List(Of Object())()
@@ -154,7 +174,6 @@ Public Class LaporanPanel
                 grid.Columns.Add(tc)
             End If
         Next
-        GridBadges.Attach(grid, "Status_Peminjaman")
         root.Controls.Add(grid, 0, 2)
 
         ' ---- bawah ----
@@ -162,9 +181,7 @@ Public Class LaporanPanel
         bottom.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
         bottom.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         Dim pnlBtn As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Anchor = AnchorStyles.Right}
-        If cfg.AllowCard Then pnlBtn.Controls.Add(btnKartu)
         pnlBtn.Controls.Add(btnCsv)
-        pnlBtn.Controls.Add(btnPrint)
         bottom.Controls.Add(lblSummary, 0, 0)
         bottom.Controls.Add(pnlBtn, 1, 0)
         root.Controls.Add(bottom, 0, 3)
@@ -192,9 +209,7 @@ Public Class LaporanPanel
         For Each cb As ComboBox In combos
             AddHandler cb.SelectedIndexChanged, Sub(s, e) LoadData()
         Next
-        AddHandler btnPrint.Click, Sub(s, e) Cetak()
         AddHandler btnCsv.Click, Sub(s, e) EksporCsv()
-        AddHandler btnKartu.Click, Sub(s, e) CetakKartu()
 
         loading = False
         LoadData()
@@ -420,39 +435,7 @@ Public Class LaporanPanel
         grid.ClearSelection()
     End Sub
 
-    ' ---------------- cetak & ekspor ----------------
-
-    Private Function FilterInfo() As List(Of String)
-        Dim info As New List(Of String)()
-        If cfg.DateColumn <> "" AndAlso chkTanggal.Checked Then
-            info.Add(cfg.DateLabel & ": " & dtpDari.Value.ToString("dd MMMM yyyy", Idn) & " s/d " & dtpSampai.Value.ToString("dd MMMM yyyy", Idn))
-        End If
-        For i As Integer = 0 To cfg.Combos.Count - 1
-            If combos(i).SelectedIndex > 0 Then
-                info.Add(cfg.Combos(i).Label & ": " & combos(i).Text)
-            End If
-        Next
-        If txtSearch.Text.Trim() <> "" Then info.Add("Pencarian: " & txtSearch.Text.Trim())
-        Return info
-    End Function
-
-    Private Sub Cetak()
-        If rows.Count = 0 Then
-            Theme.Warn("Tidak ada data untuk dicetak. Ubah filter terlebih dahulu.")
-            Return
-        End If
-        EnsureImagesSync()
-        Dim doc As New ReportDoc With {
-            .Title = cfg.Title,
-            .Landscape = cfg.Landscape,
-            .ImageRowHeight = cfg.ImageRowHeight
-        }
-        doc.Subtitle.AddRange(FilterInfo())
-        doc.Columns.AddRange(cfg.Columns)
-        doc.Rows.AddRange(rows)
-        If cfg.Summary IsNot Nothing Then doc.Summary.AddRange(cfg.Summary.Invoke(data))
-        doc.ShowPreview(FindForm())
-    End Sub
+    ' ---------------- ekspor CSV ----------------
 
     Private Shared Function Q(s As String) As String
         Return """" & s.Replace("""", """""") & """"
@@ -488,16 +471,6 @@ Public Class LaporanPanel
                 Theme.Fail("Gagal mengekspor data." & vbCrLf & ex.Message)
             End Try
         End Using
-    End Sub
-
-    Private Sub CetakKartu()
-        If grid.SelectedRows.Count = 0 Then
-            Theme.Warn("Pilih dahulu anggota pada tabel untuk dicetak kartunya")
-            Return
-        End If
-        Dim id As String = TryCast(grid.SelectedRows(0).Tag, String)
-        If id Is Nothing Then Return
-        KartuAnggota.Preview(FindForm(), id)
     End Sub
 
 End Class
