@@ -29,6 +29,7 @@ Public Class PanelDashboard
         Font = Theme.BaseFont
         AutoScroll = True
         AutoScrollMinSize = New Size(0, 620)
+        Theme.HideScrollBars(Me)
 
         Dim root As New TableLayoutPanel With {
             .Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 3,

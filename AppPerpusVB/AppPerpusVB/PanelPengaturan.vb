@@ -32,6 +32,7 @@ Public Class PanelPengaturan
         Font = Theme.BaseFont
 
         Dim scroll As New Panel With {.Dock = DockStyle.Fill, .AutoScroll = True, .Padding = New Padding(24, 16, 24, 24)}
+        Theme.HideScrollBars(scroll)
         Dim stack As New FlowLayoutPanel With {
             .Dock = DockStyle.Top, .AutoSize = True, .FlowDirection = FlowDirection.TopDown,
             .WrapContents = False}

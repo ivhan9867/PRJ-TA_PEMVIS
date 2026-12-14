@@ -54,6 +54,7 @@ Public Class TransaksiPanel
     Private ReadOnly btnNext As Button = Theme.MakeButton(">", Theme.Gray, 44)
     Private ReadOnly btnLast As Button = Theme.MakeButton(">>", Theme.Gray, 44)
     Private ReadOnly cboPerPage As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 70}
+    Private ReadOnly searchTimer As New System.Windows.Forms.Timer With {.Interval = 250}
 
     Public Sub New(config As TransaksiConfig)
         cfg = config
@@ -167,6 +168,12 @@ Public Class TransaksiPanel
             End Sub
         AddHandler txtSearch.TextChanged,
             Sub(s, e)
+                searchTimer.Stop()
+                searchTimer.Start()
+            End Sub
+        AddHandler searchTimer.Tick,
+            Sub(s, e)
+                searchTimer.Stop()
                 page = 1
                 LoadData()
             End Sub
@@ -301,6 +308,14 @@ Public Class TransaksiPanel
         pnlForm.Visible = False
         pnlList.Visible = True
         LoadData()
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            searchTimer.Stop()
+            searchTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
     End Sub
 
 End Class

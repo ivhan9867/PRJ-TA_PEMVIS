@@ -1,12 +1,19 @@
 Imports System.Drawing.Drawing2D
 Imports System.Drawing.Text
 Imports System.IO
+Imports System.Runtime.InteropServices
 
 ''' <summary>
 ''' Palet Royal Navy + Coral Red + Ice White, font Poppins (bundled via PrivateFontCollection),
-''' serta helper UI modern yang dipakai seluruh form.
+''' modern SaaS DataGridView, anti-aliased RoundedButton, dan hidden smooth scroll helper.
 ''' </summary>
 Public Module Theme
+
+    <DllImport("user32.dll")>
+    Private Function ShowScrollBar(hWnd As IntPtr, wBar As Integer, bShow As Boolean) As Boolean
+    End Function
+
+    Private Const SB_BOTH As Integer = 3
 
     ' ---- Palet Utama (Royal Navy + Coral Red + Soft Ice) ----
     Public ReadOnly Teal As Color = Color.FromArgb(16, 52, 122)         ' Primary Royal Blue
@@ -20,7 +27,9 @@ Public Module Theme
     Public ReadOnly Danger As Color = Color.FromArgb(235, 77, 75)       ' Coral Red Danger
     Public ReadOnly Amber As Color = Color.FromArgb(245, 158, 11)       ' Warm Amber
     Public ReadOnly Gray As Color = Color.FromArgb(100, 116, 139)       ' Neutral Slate
-    Public ReadOnly GridHoverBack As Color = Color.FromArgb(238, 243, 255)
+    Public ReadOnly GridHoverBack As Color = Color.FromArgb(244, 247, 255)
+    Public ReadOnly GridSelectBack As Color = Color.FromArgb(233, 240, 255)
+    Public ReadOnly GridHeaderBack As Color = Color.FromArgb(243, 246, 253)
     Public ReadOnly CardEdge As Color = Color.FromArgb(228, 234, 246)
     Public ReadOnly InputEdge As Color = Color.FromArgb(214, 222, 238)
 
@@ -63,7 +72,7 @@ Public Module Theme
         SubTitleFont = UiFont(11.5F, FontStyle.Bold)
     End Sub
 
-    ''' <summary>Membuat font Poppins (otomatis memakai bundled TTF, fallback ke system Poppins / Segoe UI).</summary>
+    ''' <summary>Membuat font Poppins (memakai bundled TTF, fallback ke system Poppins / Segoe UI).</summary>
     Public Function UiFont(size As Single, Optional style As FontStyle = FontStyle.Regular) As Font
         If FamRegular IsNot Nothing Then
             If FamRegular.IsStyleAvailable(style) Then
@@ -103,16 +112,20 @@ Public Module Theme
         Return p
     End Function
 
-    Public Sub ApplyRounded(ctl As Control, Optional radius As Integer = 10)
-        Dim updateRegion As Action =
+    ''' <summary>Menyembunyikan scrollbar bawaan Windows pada Panel/UserControl sambil mempertahankan scroll mouse-wheel.</summary>
+    Public Sub HideScrollBars(ctl As ScrollableControl)
+        Dim hide As Action =
             Sub()
-                If ctl.Width <= 0 OrElse ctl.Height <= 0 Then Return
-                Using path As GraphicsPath = RoundPath(New Rectangle(0, 0, ctl.Width, ctl.Height), radius)
-                    ctl.Region = New Region(path)
-                End Using
+                If ctl.IsHandleCreated Then
+                    ShowScrollBar(ctl.Handle, SB_BOTH, False)
+                End If
             End Sub
-        updateRegion()
-        AddHandler ctl.SizeChanged, Sub(s, e) updateRegion()
+        AddHandler ctl.HandleCreated, Sub(s, e) hide()
+        AddHandler ctl.Layout, Sub(s, e) hide()
+        AddHandler ctl.Resize, Sub(s, e) hide()
+        AddHandler ctl.Scroll, Sub(s, e) hide()
+        AddHandler ctl.MouseWheel, Sub(s, e) hide()
+        hide()
     End Sub
 
     ''' <summary>Membungkus TextBox menjadi input modern membulat dengan efek fokus Royal Navy.</summary>
@@ -137,6 +150,7 @@ Public Module Theme
             Sub(s, e)
                 Dim g As Graphics = e.Graphics
                 g.SmoothingMode = SmoothingMode.AntiAlias
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
                 Dim borderCol As Color = If(focused, Teal, InputEdge)
                 Dim penW As Single = If(focused, 1.6F, 1.0F)
@@ -192,13 +206,12 @@ Public Module Theme
     End Sub
 
     Public Function MakeButton(text As String, back As Color, Optional width As Integer = 114) As Button
-        Dim b As New RoundedButton(back, Color.White, 10) With {
+        Return New RoundedButton(back, Color.White, 10) With {
             .Text = text,
             .Font = SemiBold(8.75F),
             .Size = New Size(width, 38),
             .Margin = New Padding(0, 0, 8, 0)
         }
-        Return b
     End Function
 
     Private Sub EnableDoubleBuffer(g As DataGridView)
@@ -210,6 +223,10 @@ Public Module Theme
         End Try
     End Sub
 
+    ''' <summary>
+    ''' Redesign tabel modern bergaya SaaS (header soft-ice dengan teks Navy, garis pemisah halus,
+    ''' ID pill badge, indikator aksen kiri pada baris terpilih, hover halus, dan scrollbar tersembunyi + wheel scroll).
+    ''' </summary>
     Public Sub StyleGrid(g As DataGridView)
         g.Dock = DockStyle.Fill
         g.ReadOnly = True
@@ -220,28 +237,44 @@ Public Module Theme
         g.MultiSelect = False
         g.SelectionMode = DataGridViewSelectionMode.FullRowSelect
         g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        g.ScrollBars = ScrollBars.None
         g.BackgroundColor = Color.White
         g.BorderStyle = BorderStyle.None
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
-        g.GridColor = Color.FromArgb(234, 238, 248)
+        g.GridColor = Color.FromArgb(238, 242, 250)
         g.EnableHeadersVisualStyles = False
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
         g.ColumnHeadersHeight = 44
-        g.ColumnHeadersDefaultCellStyle.BackColor = SidebarBack
-        g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White
-        g.ColumnHeadersDefaultCellStyle.Font = SemiBold(9.0F)
-        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = SidebarBack
-        g.DefaultCellStyle.Font = UiFont(9.0F)
+        g.ColumnHeadersDefaultCellStyle.BackColor = GridHeaderBack
+        g.ColumnHeadersDefaultCellStyle.ForeColor = SidebarBack
+        g.ColumnHeadersDefaultCellStyle.Font = SemiBold(8.5F)
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = GridHeaderBack
+        g.ColumnHeadersDefaultCellStyle.SelectionForeColor = SidebarBack
+        g.DefaultCellStyle.Font = UiFont(8.85F)
         g.DefaultCellStyle.ForeColor = TextDark
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(224, 234, 255)
+        g.DefaultCellStyle.SelectionBackColor = GridSelectBack
         g.DefaultCellStyle.SelectionForeColor = TextDark
-        g.RowTemplate.Height = 38
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 254)
-        g.DefaultCellStyle.Padding = New Padding(8, 0, 8, 0)
-        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(8, 0, 8, 0)
+        g.RowTemplate.Height = 42
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 251, 254)
+        g.DefaultCellStyle.Padding = New Padding(10, 0, 10, 0)
+        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(10, 0, 10, 0)
         EnableDoubleBuffer(g)
 
+        ' Smooth mouse-wheel scrolling tanpa scrollbar bawaan Windows
+        AddHandler g.MouseWheel,
+            Sub(s, e)
+                If g.RowCount = 0 Then Return
+                Dim delta As Integer = If(e.Delta > 0, -2, 2)
+                Dim cur As Integer = If(g.FirstDisplayedScrollingRowIndex < 0, 0, g.FirstDisplayedScrollingRowIndex)
+                Dim target As Integer = Math.Max(0, Math.Min(g.RowCount - 1, cur + delta))
+                Try
+                    g.FirstDisplayedScrollingRowIndex = target
+                Catch
+                End Try
+            End Sub
+
+        ' Efek hover baris halus
         Dim hoverRow As Integer = -1
         AddHandler g.CellMouseEnter,
             Sub(s, e)
@@ -261,6 +294,65 @@ Public Module Theme
                 hoverRow = -1
             End Sub
 
+        ' Custom CellPainting: garis bawah header tegas, aksen kiri baris terpilih, dan ID pill badge!
+        AddHandler g.CellPainting,
+            Sub(s, e)
+                If e.RowIndex = -1 AndAlso e.ColumnIndex >= 0 Then
+                    e.PaintBackground(e.CellBounds, False)
+                    e.PaintContent(e.CellBounds)
+                    Using penHdr As New Pen(Color.FromArgb(220, 229, 245), 1.5F)
+                        e.Graphics.DrawLine(penHdr, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
+                    End Using
+                    e.Handled = True
+                    Return
+                End If
+
+                If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
+
+                Dim colName As String = g.Columns(e.ColumnIndex).Name
+                Dim isSel As Boolean = (e.State And DataGridViewElementStates.Selected) = DataGridViewElementStates.Selected
+
+                ' ID pill badge otomatis untuk kolom ID_*
+                If colName.StartsWith("ID_", StringComparison.OrdinalIgnoreCase) AndAlso e.FormattedValue IsNot Nothing Then
+                    Dim txt As String = e.FormattedValue.ToString()
+                    If txt <> "" Then
+                        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.Border)
+                        Dim gr As Graphics = e.Graphics
+                        gr.SmoothingMode = SmoothingMode.AntiAlias
+                        gr.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+                        Using fId As Font = SemiBold(8.0F),
+                              brBg As New SolidBrush(If(isSel, Color.White, Color.FromArgb(240, 244, 253))),
+                              brFg As New SolidBrush(SidebarBack),
+                              sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center, .FormatFlags = StringFormatFlags.NoWrap}
+                            Dim pw As Single = Math.Min(e.CellBounds.Width - 14.0F, gr.MeasureString(txt, fId).Width + 16.0F)
+                            Dim ph As Single = 24.0F
+                            Dim pr As New RectangleF(e.CellBounds.X + 8.0F, e.CellBounds.Y + (e.CellBounds.Height - ph) / 2.0F, pw, ph)
+                            Using pp As GraphicsPath = DrawUtil.RoundRect(pr, 7.0F)
+                                gr.FillPath(brBg, pp)
+                            End Using
+                            gr.DrawString(txt, fId, brFg, pr, sf)
+                        End Using
+                        If e.ColumnIndex = 0 AndAlso isSel Then
+                            Using brBar As New SolidBrush(SidebarBack)
+                                e.Graphics.FillRectangle(brBar, e.CellBounds.X, e.CellBounds.Y + 4, 3, e.CellBounds.Height - 8)
+                            End Using
+                        End If
+                        e.Handled = True
+                        Return
+                    End If
+                End If
+
+                ' Garis aksen Royal Navy di sisi kiri kolom pertama saat baris dipilih
+                If e.ColumnIndex = 0 AndAlso isSel Then
+                    e.Paint(e.CellBounds, DataGridViewPaintParts.All)
+                    Using brBar As New SolidBrush(SidebarBack)
+                        e.Graphics.FillRectangle(brBar, e.CellBounds.X, e.CellBounds.Y + 4, 3, e.CellBounds.Height - 8)
+                    End Using
+                    e.Handled = True
+                End If
+            End Sub
+
+        ' Empty state bersih saat tabel kosong
         AddHandler g.Paint,
             Sub(s, e)
                 If g.Rows.Count = 0 Then
@@ -357,7 +449,7 @@ End Module
 Public Class RoundedButton
     Inherits Button
 
-    Private baseBack As Color
+    Private ReadOnly baseBack As Color
     Private ReadOnly radius As Integer
     Private isHover As Boolean = False
     Private isDown As Boolean = False

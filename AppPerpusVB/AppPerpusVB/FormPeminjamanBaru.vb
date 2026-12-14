@@ -59,6 +59,7 @@ Public Class FormPeminjamanBaru
 
         ' ---- kiri: data peminjaman & pilih buku ----
         Dim left As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White, .Padding = New Padding(20), .AutoScroll = True, .Margin = New Padding(0, 0, 16, 0)}
+        Theme.HideScrollBars(left)
         Dim t As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 2}
         t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 130.0F))
         t.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))

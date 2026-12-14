@@ -62,6 +62,7 @@ Public Class MasterPanel
         root.Controls.Add(lblTitle, 0, 0)
 
         Dim host As New Panel With {.Dock = DockStyle.Fill}
+        Theme.HideScrollBars(pnlForm)
         host.Controls.Add(pnlList)
         host.Controls.Add(pnlForm)
         root.Controls.Add(host, 0, 1)
@@ -666,5 +667,14 @@ Public Class MasterPanel
     End Sub
 
 #End Region
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            searchTimer.Stop()
+            searchTimer.Dispose()
+            errProv.Dispose()
+        End If
+        MyBase.Dispose(disposing)
+    End Sub
 
 End Class

@@ -42,6 +42,7 @@ Public Class FormPengembalianBaru
         Font = Theme.BaseFont
 
         Dim root As New Panel With {.Dock = DockStyle.Fill, .AutoScroll = True}
+        Theme.HideScrollBars(root)
         Dim card As New Panel With {
             .Dock = DockStyle.Top, .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
             .BackColor = Color.White, .Padding = New Padding(28)}

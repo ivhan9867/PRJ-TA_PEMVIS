@@ -60,7 +60,7 @@ Public Module Db
     End Sub
 
     Private Function ConnStr() As String
-        Return $"Server={Host};Port={Port};Database={DatabaseName};User ID={DbUser};Password={DbPassword};CharacterSet=utf8mb4"
+        Return $"Server={Host};Port={Port};Database={DatabaseName};User ID={DbUser};Password={DbPassword};CharacterSet=utf8mb4;Pooling=true;MinimumPoolSize=2;MaximumPoolSize=30"
     End Function
 
     Public Function Open() As MySqlConnection

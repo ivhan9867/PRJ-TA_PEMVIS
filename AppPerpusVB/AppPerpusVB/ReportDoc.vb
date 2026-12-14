@@ -48,7 +48,6 @@ Public Class ReportDoc
     Public Property LeftSignName As String = ""
 
     Private Shared ReadOnly Idn As New CultureInfo("id-ID")
-    Private ReadOnly teal As Color = Color.FromArgb(0, 153, 153)
 
     Private rowIndex As Integer = 0
     Private pageNo As Integer = 0
