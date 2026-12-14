@@ -65,7 +65,12 @@ Friend Module DrawUtil
 
     Public Sub PaintCardBackground(g As Graphics, w As Integer, h As Integer, parentBack As Color, fill As Color, edge As Color)
         g.Clear(parentBack)
-        Using path As GraphicsPath = RoundRect(New RectangleF(0.5F, 0.5F, w - 2.0F, h - 2.0F), 12.0F)
+        ' Soft drop shadow
+        Using shPath As GraphicsPath = RoundRect(New RectangleF(2.0F, 3.5F, w - 4.0F, h - 4.5F), 12.0F),
+              shBr As New SolidBrush(Color.FromArgb(14, 15, 23, 42))
+            g.FillPath(shBr, shPath)
+        End Using
+        Using path As GraphicsPath = RoundRect(New RectangleF(0.5F, 0.5F, w - 3.0F, h - 4.0F), 12.0F)
             Using br As New SolidBrush(fill)
                 g.FillPath(br, path)
             End Using
@@ -87,6 +92,7 @@ Friend Class StatCard
     Private caption As String = ""
     Private captionTone As Tone = Tone.Netral
     Private alert As Boolean = False
+    Private isHover As Boolean = False
 
     Public Sub New(title As String, glyph As String)
         Me.title = title
@@ -94,6 +100,19 @@ Friend Class StatCard
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
         Dock = DockStyle.Fill
+        Cursor = Cursors.Hand
+    End Sub
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
     End Sub
 
     Public Sub SetData(v As String, cap As String, t As Tone, Optional isAlert As Boolean = False)
@@ -108,10 +127,17 @@ Friend Class StatCard
         Dim g As Graphics = e.Graphics
         DrawUtil.Setup(g)
         Dim pb As Color = If(Parent IsNot Nothing, Parent.BackColor, Theme.PageBack)
-        Dim fill As Color = If(alert, Color.FromArgb(253, 236, 238), Color.White)
-        Dim edge As Color = If(alert, Color.FromArgb(244, 199, 205), DrawUtil.EdgeColor)
-        Dim accent As Color = If(alert, Color.FromArgb(190, 40, 55), Theme.Teal)
+        Dim fill As Color = If(alert, Color.FromArgb(254, 242, 242), Color.White)
+        Dim accent As Color = If(alert, Color.FromArgb(205, 43, 59), Theme.Teal)
+        Dim edge As Color = If(isHover, accent, If(alert, Color.FromArgb(244, 199, 205), DrawUtil.EdgeColor))
         DrawUtil.PaintCardBackground(g, Width, Height, pb, fill, edge)
+
+        ' Soft-tinted rounded icon badge
+        Dim badgeRect As New RectangleF(Width - 52.0F, 12.0F, 36.0F, 36.0F)
+        Using bp As GraphicsPath = DrawUtil.RoundRect(badgeRect, 9.0F),
+              bBr As New SolidBrush(Color.FromArgb(28, accent))
+            g.FillPath(bBr, bp)
+        End Using
 
         Using brTitle As New SolidBrush(If(alert, accent, Theme.TextMuted)),
               brValue As New SolidBrush(If(alert, accent, Theme.TextDark)),
@@ -119,9 +145,9 @@ Friend Class StatCard
               brCap As New SolidBrush(DrawUtil.ToneColor(captionTone)),
               fValue As New Font("Segoe UI", 22.0F, FontStyle.Bold),
               fCap As New Font("Segoe UI", 9.0F),
-              sfRight As New StringFormat With {.Alignment = StringAlignment.Far}
+              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
             g.DrawString(title, Theme.BaseFont, brTitle, 16.0F, 12.0F)
-            g.DrawString(glyph, Theme.IconFont, brAccent, New RectangleF(0.0F, 11.0F, Width - 16.0F, 28.0F), sfRight)
+            g.DrawString(glyph, Theme.IconFont, brAccent, badgeRect, sfCenter)
             g.DrawString(value, fValue, brValue, 14.0F, 32.0F)
             g.DrawString(caption, fCap, brCap, 16.0F, Height - 28.0F)
         End Using

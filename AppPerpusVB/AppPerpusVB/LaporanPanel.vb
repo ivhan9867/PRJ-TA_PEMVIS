@@ -155,7 +155,7 @@ Public Class LaporanPanel
             End If
         Next
         GridBadges.Attach(grid, "Status_Peminjaman")
-        root.Controls.Add(grid, 0, 2)
+        root.Controls.Add(Theme.WrapCard(grid, 6), 0, 2)
 
         ' ---- bawah ----
         Dim bottom As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .Padding = New Padding(0, 10, 0, 0)}

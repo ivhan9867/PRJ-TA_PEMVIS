@@ -11,7 +11,7 @@ Public Module MasterConfigs
             .IdLabel = "ID Anggota",
             .ListSelect = "SELECT ID_Anggota, Nama_Anggota, Email, Telepon, Jenis_Kelamin, Tanggal_Bergabung FROM anggota",
             .OrderBy = "ID_Anggota",
-            .SearchColumns = New String() {"Nama_Anggota", "Email"},
+            .SearchColumns = New String() {"ID_Anggota", "Nama_Anggota", "Email", "Telepon"},
             .Columns = New List(Of GridCol) From {
                 New GridCol("ID Anggota", "ID_Anggota"),
                 New GridCol("Nama Anggota", "Nama_Anggota"),
@@ -95,7 +95,7 @@ Public Module MasterConfigs
                           "INNER JOIN kategori ktg ON ktg.ID_Kategori = bk.ID_Kategori " &
                           "INNER JOIN penerbit pnb ON pnb.ID_Penerbit = bk.ID_Penerbit",
             .OrderBy = "ID_Buku",
-            .SearchColumns = New String() {"Judul_Buku", "Pengarang_Buku"},
+            .SearchColumns = New String() {"ID_Buku", "Judul_Buku", "Pengarang_Buku"},
             .Columns = New List(Of GridCol) From {
                 New GridCol("ID Buku", "ID_Buku"),
                 New GridCol("Gambar", "Gambar", True),

@@ -1,18 +1,19 @@
+Imports System.Drawing.Drawing2D
 Imports MySqlConnector
 
 Public Class FormLogin
     Inherits Form
 
-    Private ReadOnly txtUsername As New TextBox With {.Width = 300, .Font = Theme.BaseFont, .PlaceholderText = "Masukkan username"}
-    Private ReadOnly txtPassword As New TextBox With {.Width = 300, .Font = Theme.BaseFont, .PlaceholderText = "Masukkan password", .UseSystemPasswordChar = True}
+    Private ReadOnly txtUsername As New TextBox With {.Width = 310, .Font = New Font("Segoe UI", 10.5F), .PlaceholderText = "Masukkan username"}
+    Private ReadOnly txtPassword As New TextBox With {.Width = 310, .Font = New Font("Segoe UI", 10.5F), .PlaceholderText = "Masukkan password", .UseSystemPasswordChar = True}
     Private ReadOnly chkShow As New CheckBox With {.Text = "Tampilkan password", .AutoSize = True, .ForeColor = Theme.TextMuted}
-    Private ReadOnly btnLogin As Button = Theme.MakeButton("LOGIN", Theme.Teal, 300)
+    Private ReadOnly btnLogin As Button = Theme.MakeButton("MASUK KE SISTEM", Theme.Teal, 310)
 
     Public Sub New()
         AutoScaleMode = AutoScaleMode.Dpi
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Text = "Login - App Perpustakaan"
-        ClientSize = New Size(780, 420)
+        ClientSize = New Size(840, 470)
         FormBorderStyle = FormBorderStyle.FixedSingle
         MaximizeBox = False
         StartPosition = FormStartPosition.CenterScreen
@@ -22,28 +23,62 @@ Public Class FormLogin
         Dim logo As Image = Theme.LoadImage("LogoAppPerpus.png")
         If logo IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logo, Bitmap).GetHicon())
 
-        ' sisi kiri: form
-        Dim left As New Panel With {.Dock = DockStyle.Left, .Width = 400, .BackColor = Color.White}
-        Dim lblHello As New Label With {.Text = "Selamat Datang", .Font = Theme.TitleFont, .ForeColor = Theme.Teal, .AutoSize = True, .Location = New Point(50, 50)}
-        Dim lblSub As New Label With {.Text = "Silakan login untuk masuk ke App Perpustakaan", .ForeColor = Theme.TextMuted, .AutoSize = True, .Location = New Point(52, 90)}
-        Dim lblInst As New Label With {.Text = LaporanInfo.Instansi, .ForeColor = Theme.Teal, .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold), .AutoSize = True, .Location = New Point(52, 110)}
-        Dim lblUser As New Label With {.Text = "Username", .ForeColor = Theme.TextDark, .AutoSize = True, .Location = New Point(52, 140)}
-        txtUsername.Location = New Point(50, 164)
-        Dim lblPass As New Label With {.Text = "Password", .ForeColor = Theme.TextDark, .AutoSize = True, .Location = New Point(52, 205)}
-        txtPassword.Location = New Point(50, 229)
-        chkShow.Location = New Point(52, 264)
-        btnLogin.Location = New Point(50, 305)
+        ' ---- sisi kiri: panel gradient branding ----
+        Dim left As New Panel With {.Dock = DockStyle.Left, .Width = 380}
+        AddHandler left.Paint,
+            Sub(s, e)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                Using br As New LinearGradientBrush(left.ClientRectangle, Theme.Teal, Theme.SidebarBack, 135.0F)
+                    g.FillRectangle(br, left.ClientRectangle)
+                End Using
+                ' Ornamen lingkaran lembut
+                Using cBr As New SolidBrush(Color.FromArgb(22, 255, 255, 255))
+                    g.FillEllipse(cBr, -60, -60, 220, 220)
+                    g.FillEllipse(cBr, 210, 300, 240, 240)
+                End Using
+            End Sub
+
+        Dim pic As New PictureBox With {
+            .Image = logo, .SizeMode = PictureBoxSizeMode.Zoom,
+            .Size = New Size(88, 88), .Location = New Point(146, 86),
+            .BackColor = Color.Transparent}
+        Dim lblApp As New Label With {
+            .Text = "App Perpustakaan", .ForeColor = Color.White,
+            .Font = New Font("Segoe UI", 18.0F, FontStyle.Bold),
+            .AutoSize = False, .Size = New Size(340, 38), .Location = New Point(20, 190),
+            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
+        Dim lblInst As New Label With {
+            .Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas,
+            .ForeColor = Color.FromArgb(215, 245, 245),
+            .Font = New Font("Segoe UI", 10.0F),
+            .AutoSize = False, .Size = New Size(340, 48), .Location = New Point(20, 232),
+            .TextAlign = ContentAlignment.TopCenter, .BackColor = Color.Transparent}
+        Dim lblDesc As New Label With {
+            .Text = "Kelola koleksi buku, anggota, transaksi" & vbCrLf & "peminjaman & laporan secara terpadu.",
+            .ForeColor = Color.FromArgb(180, 225, 225),
+            .Font = New Font("Segoe UI", 9.0F),
+            .AutoSize = False, .Size = New Size(340, 44), .Location = New Point(20, 360),
+            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
+        left.Controls.AddRange(New Control() {pic, lblApp, lblInst, lblDesc})
+
+        ' ---- sisi kanan: form login ----
+        Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White}
+        Dim lblHello As New Label With {.Text = "Selamat Datang", .Font = New Font("Segoe UI", 19.0F, FontStyle.Bold), .ForeColor = Theme.TextDark, .AutoSize = True, .Location = New Point(72, 62)}
+        Dim lblSub As New Label With {.Text = "Silakan masuk menggunakan akun petugas Anda", .ForeColor = Theme.TextMuted, .AutoSize = True, .Location = New Point(74, 102)}
+        Dim lblUser As New Label With {.Text = "Username", .ForeColor = Theme.TextDark, .Font = Theme.BoldFont, .AutoSize = True, .Location = New Point(74, 152)}
+        txtUsername.Location = New Point(74, 178)
+        Dim lblPass As New Label With {.Text = "Password", .ForeColor = Theme.TextDark, .Font = Theme.BoldFont, .AutoSize = True, .Location = New Point(74, 224)}
+        txtPassword.Location = New Point(74, 250)
+        chkShow.Location = New Point(74, 288)
+        btnLogin.Height = 42
+        btnLogin.Location = New Point(74, 328)
         Dim lnkDb As New LinkLabel With {
             .Text = "Pengaturan Koneksi Database", .AutoSize = True,
             .LinkColor = Theme.TextMuted, .ActiveLinkColor = Theme.Teal,
-            .Font = New Font("Segoe UI", 8.5F), .Location = New Point(50, 360)}
+            .Font = New Font("Segoe UI", 8.5F), .Location = New Point(74, 392)}
         AddHandler lnkDb.LinkClicked, Sub(s, e) BukaPengaturanDb()
-        left.Controls.AddRange(New Control() {lblHello, lblSub, lblInst, lblUser, txtUsername, lblPass, txtPassword, chkShow, btnLogin, lnkDb})
-
-        ' sisi kanan: gambar
-        Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.FromArgb(232, 246, 246)}
-        Dim pic As New PictureBox With {.Dock = DockStyle.Fill, .SizeMode = PictureBoxSizeMode.Zoom, .Image = Theme.LoadImage("BackgroundImage.png")}
-        right.Controls.Add(pic)
+        right.Controls.AddRange(New Control() {lblHello, lblSub, lblUser, txtUsername, lblPass, txtPassword, chkShow, btnLogin, lnkDb})
 
         Controls.Add(right)
         Controls.Add(left)

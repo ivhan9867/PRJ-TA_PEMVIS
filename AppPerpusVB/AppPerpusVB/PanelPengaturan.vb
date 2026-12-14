@@ -9,6 +9,7 @@ Imports MySqlConnector
 Public Class PanelPengaturan
     Inherits UserControl
 
+    Private ReadOnly onBrandingChanged As Action
     Private ReadOnly nudLama As New NumericUpDown With {.Minimum = 1, .Maximum = 365, .Width = 110, .Font = Theme.BaseFont}
     Private ReadOnly nudDenda As New NumericUpDown With {.Minimum = 0, .Maximum = 1000000, .Increment = 500, .Width = 140, .Font = Theme.BaseFont}
     Private ReadOnly nudPerpanjang As New NumericUpDown With {.Minimum = 0, .Maximum = 20, .Width = 110, .Font = Theme.BaseFont}
@@ -22,7 +23,8 @@ Public Class PanelPengaturan
     Private ReadOnly txtTtd As New TextBox With {.Width = 360, .Font = Theme.BaseFont}
     Private ReadOnly txtJabatan As New TextBox With {.Width = 360, .Font = Theme.BaseFont}
 
-    Public Sub New()
+    Public Sub New(Optional brandingChanged As Action = Nothing)
+        onBrandingChanged = brandingChanged
         AutoScaleMode = AutoScaleMode.Dpi
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Dock = DockStyle.Fill
@@ -164,6 +166,7 @@ Public Class PanelPengaturan
             DbSchema.SimpanPengaturan("Instansi_Jabatan", LaporanInfo.Jabatan)
 
             AuditLog.Catat("Ubah identitas instansi", LaporanInfo.Instansi)
+            If onBrandingChanged IsNot Nothing Then onBrandingChanged.Invoke()
             Theme.Toast("Identitas instansi & laporan berhasil disimpan")
         Catch ex As Exception
             Theme.Fail("Gagal menyimpan identitas instansi." & vbCrLf & ex.Message)

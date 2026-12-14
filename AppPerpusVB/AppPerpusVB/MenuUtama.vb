@@ -36,6 +36,7 @@ Public Class MenuUtama
     Private header As Panel
     Private lblBrand As Label
     Private foot As Panel
+    Private lblFoot As Label
 
     Public Sub New()
         AutoScaleMode = AutoScaleMode.Dpi
@@ -76,10 +77,11 @@ Public Class MenuUtama
         top.Controls.Add(lblBrand)
 
         foot = New Panel With {.Dock = DockStyle.Bottom, .Height = 52, .BackColor = Color.FromArgb(20, 28, 37)}
-        foot.Controls.Add(New Label With {
+        lblFoot = New Label With {
             .Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas,
             .ForeColor = Color.FromArgb(140, 155, 170), .Font = New Font("Segoe UI", 8.0F),
-            .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleCenter})
+            .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleCenter}
+        foot.Controls.Add(lblFoot)
 
         menuFlow.AutoScroll = False
         menuFlow.HorizontalScroll.Enabled = False
@@ -93,6 +95,12 @@ Public Class MenuUtama
 
     Private Sub BuildLayout()
         header = New Panel With {.Dock = DockStyle.Top, .Height = 60, .BackColor = Color.White}
+        AddHandler header.Paint,
+            Sub(s, e)
+                Using pen As New Pen(Color.FromArgb(226, 232, 240), 1.0F)
+                    e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1)
+                End Using
+            End Sub
 
         btnToggle.FlatAppearance.BorderSize = 0
         btnToggle.Location = New Point(14, 12)
@@ -240,7 +248,7 @@ Public Class MenuUtama
             Case "buku" : ctl = New MasterPanel(MasterConfigs.Buku())
             Case "petugas" : ctl = New MasterPanel(MasterConfigs.Petugas())
             Case "password" : ctl = New PanelGantiPassword()
-            Case "pengaturan" : ctl = New PanelPengaturan()
+            Case "pengaturan" : ctl = New PanelPengaturan(AddressOf RefreshBranding)
             Case "peminjaman" : ctl = New TransaksiPanel(TransaksiConfigs.Peminjaman())
             Case "pengembalian" : ctl = New TransaksiPanel(TransaksiConfigs.Pengembalian())
             Case "lap_peminjaman" : ctl = New LaporanPanel(LaporanConfigs.Peminjaman())
@@ -249,7 +257,7 @@ Public Class MenuUtama
             Case "lap_terlambat" : ctl = New LaporanPanel(LaporanConfigs.Keterlambatan())
             Case "lap_denda" : ctl = New LaporanPanel(LaporanConfigs.DendaAnggota())
             Case "lap_log" : ctl = New LaporanPanel(LaporanConfigs.LogAktivitas())
-            Case Else : ctl = New PanelSegera(key, "")
+            Case Else : ctl = New PanelDashboard(AddressOf Navigate)
         End Select
 
         content.SuspendLayout()
@@ -305,6 +313,11 @@ Public Class MenuUtama
         Return Nothing
     End Function
 
+    Private Sub RefreshBranding()
+        Text = "App Perpustakaan - " & LaporanInfo.Instansi
+        If lblFoot IsNot Nothing Then lblFoot.Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas
+    End Sub
+
     Private Sub UpdateClock()
         lblDate.Text = Date.Now.ToString("dddd, dd-MM-yyyy HH':'mm':'ss", New CultureInfo("id-ID"))
     End Sub
@@ -331,6 +344,7 @@ Friend Class SideItem
     Public ReadOnly Key As String
     Private ReadOnly icon As New Label
     Private ReadOnly txt As New Label
+    Private ReadOnly accentBar As New Panel With {.Dock = DockStyle.Left, .Width = 4, .BackColor = Color.FromArgb(94, 234, 212), .Visible = False}
     Private isSelected As Boolean = False
     Private isHover As Boolean = False
 
@@ -357,6 +371,7 @@ Friend Class SideItem
 
         Controls.Add(icon)
         Controls.Add(txt)
+        Controls.Add(accentBar)
 
         AddHandler icon.Click, Sub(s, e) OnClick(EventArgs.Empty)
         AddHandler txt.Click, Sub(s, e) OnClick(EventArgs.Empty)
@@ -379,8 +394,9 @@ Friend Class SideItem
     End Sub
 
     Private Sub UpdateColor()
+        accentBar.Visible = isSelected
         If isSelected Then
-            BackColor = Theme.Teal
+            BackColor = Color.FromArgb(0, 138, 138)
         ElseIf isHover Then
             BackColor = Color.FromArgb(40, 54, 70)
         Else

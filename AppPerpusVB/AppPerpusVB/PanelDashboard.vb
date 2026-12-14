@@ -103,6 +103,10 @@ Public Class PanelDashboard
 
         Controls.Add(root)
 
+        AddHandler cardAnggota.Click, Sub(s, e) navigate.Invoke(If(Session.IsAdmin, "anggota", "lap_anggota"))
+        AddHandler cardBuku.Click, Sub(s, e) navigate.Invoke(If(Session.IsAdmin, "buku", "lap_buku"))
+        AddHandler cardPinjam.Click, Sub(s, e) navigate.Invoke("peminjaman")
+        AddHandler cardTerlambat.Click, Sub(s, e) navigate.Invoke("lap_terlambat")
         AddHandler btnRefresh.Click, Sub(s, e) LoadData(False)
         AddHandler refreshTimer.Tick, Sub(s, e) LoadData(True)
         refreshTimer.Start()

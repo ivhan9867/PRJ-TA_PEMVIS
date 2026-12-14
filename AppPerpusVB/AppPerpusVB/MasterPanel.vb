@@ -31,6 +31,7 @@ Public Class MasterPanel
     Private ReadOnly btnNext As Button = Theme.MakeButton(">", Theme.Gray, 44)
     Private ReadOnly btnLast As Button = Theme.MakeButton(">>", Theme.Gray, 44)
     Private ReadOnly cboPerPage As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 70}
+    Private ReadOnly searchTimer As New System.Windows.Forms.Timer With {.Interval = 250}
 
     ' halaman form
     Private ReadOnly pnlForm As New Panel With {.Dock = DockStyle.Fill, .AutoScroll = True, .Visible = False}
@@ -113,7 +114,7 @@ Public Class MasterPanel
                 grid.Columns.Add(New DataGridViewTextBoxColumn With {.Name = c.Source, .HeaderText = c.Header})
             End If
         Next
-        t.Controls.Add(grid, 0, 1)
+        t.Controls.Add(Theme.WrapCard(grid, 6), 0, 1)
 
         ' paging
         Dim pager As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1}
@@ -141,6 +142,12 @@ Public Class MasterPanel
             End Sub
         AddHandler txtSearch.TextChanged,
             Sub(s, e)
+                searchTimer.Stop()
+                searchTimer.Start()
+            End Sub
+        AddHandler searchTimer.Tick,
+            Sub(s, e)
+                searchTimer.Stop()
                 page = 1
                 LoadData()
             End Sub

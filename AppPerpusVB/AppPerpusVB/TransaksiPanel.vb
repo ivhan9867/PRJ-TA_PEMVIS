@@ -126,7 +126,7 @@ Public Class TransaksiPanel
         ' tabel utama
         Theme.StyleGrid(grid)
         AddCols(grid, cfg.Columns)
-        t.Controls.Add(grid, 0, 1)
+        t.Controls.Add(Theme.WrapCard(grid, 6), 0, 1)
 
         ' detail
         Dim pnlDetail As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 2}
@@ -138,7 +138,7 @@ Public Class TransaksiPanel
         Theme.StyleGrid(gridDetail)
         AddCols(gridDetail, cfg.DetailColumns)
         GridBadges.Attach(gridDetail, "Status_Peminjaman")
-        pnlDetail.Controls.Add(gridDetail, 0, 1)
+        pnlDetail.Controls.Add(Theme.WrapCard(gridDetail, 6), 0, 1)
         t.Controls.Add(pnlDetail, 0, 2)
 
         ' paging

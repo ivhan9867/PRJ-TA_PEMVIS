@@ -131,7 +131,36 @@ Public Module Theme
                 End If
                 hoverRow = -1
             End Sub
+
+        ' Empty state saat tabel kosong
+        AddHandler g.Paint,
+            Sub(s, e)
+                If g.Rows.Count = 0 Then
+                    Dim area As New Rectangle(0, g.ColumnHeadersHeight, g.Width, Math.Max(40, g.Height - g.ColumnHeadersHeight))
+                    Using br As New SolidBrush(TextMuted),
+                          sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                        e.Graphics.DrawString("Tidak ada data untuk ditampilkan", BaseFont, br, area, sf)
+                    End Using
+                End If
+            End Sub
     End Sub
+
+    ''' <summary>Membungkus kontrol (mis. DataGridView) dalam kartu putih berbingkai halus.</summary>
+    Public Function WrapCard(child As Control, Optional pad As Integer = 8) As Panel
+        Dim p As New Panel With {
+            .Dock = DockStyle.Fill,
+            .BackColor = Color.White,
+            .Padding = New Padding(pad)
+        }
+        AddHandler p.Paint,
+            Sub(s, e)
+                Using pen As New Pen(Color.FromArgb(226, 232, 240), 1.0F)
+                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1)
+                End Using
+            End Sub
+        p.Controls.Add(child)
+        Return p
+    End Function
 
     Public Function LoadImage(fileName As String) As Image
         Try
