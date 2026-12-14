@@ -34,7 +34,7 @@ Friend Class ResetPasswordDialog
         btnAcak.Location = New Point(304, 120)
         Dim lblHint As New Label With {
             .Text = "Minimal 6 karakter. Catat password ini lalu sampaikan ke petugas, dan sarankan menggantinya setelah login.",
-            .ForeColor = Theme.TextMuted, .Font = New Font("Segoe UI", 8.5F), .Location = New Point(26, 158), .Size = New Size(390, 36)}
+            .ForeColor = Theme.TextMuted, .Font = Theme.UiFont(8.0F), .Location = New Point(26, 158), .Size = New Size(390, 38)}
         btnSimpan.Location = New Point(24, 202)
         btnBatal.Location = New Point(154, 202)
 

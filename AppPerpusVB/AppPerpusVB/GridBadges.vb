@@ -33,9 +33,9 @@ Friend Module GridBadges
                 e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.Border)
                 Dim gr As Graphics = e.Graphics
                 gr.SmoothingMode = SmoothingMode.AntiAlias
-                Using fnt As New Font("Segoe UI", 8.5F, FontStyle.Bold)
+                Using fnt As Font = Theme.SemiBold(8.0F)
                     Dim w As Single = gr.MeasureString(text, fnt).Width + 18.0F
-                    Dim h As Single = 22.0F
+                    Dim h As Single = 24.0F
                     Dim r As New RectangleF(e.CellBounds.X + 6.0F, e.CellBounds.Y + (e.CellBounds.Height - h) / 2.0F,
                                             Math.Min(w, e.CellBounds.Width - 12.0F), h)
                     Using p As GraphicsPath = DrawUtil.RoundRect(r, 10.0F),

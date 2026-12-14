@@ -132,7 +132,7 @@ Public Class LaporanPanel
             flow.Controls.Add(Field(f.Label, cb))
         Next
 
-        flow.Controls.Add(Field("Pencarian", txtSearch))
+        flow.Controls.Add(Field("Pencarian", Theme.WrapInput(txtSearch, 250, 34, ChrW(&HE721))))
         card.Controls.Add(flow)
         root.Controls.Add(card, 0, 1)
 
@@ -202,7 +202,7 @@ Public Class LaporanPanel
 
     Private Shared Function Field(labelText As String, ctl As Control) As Control
         Dim p As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.TopDown, .WrapContents = False, .Margin = New Padding(0, 0, 18, 6)}
-        p.Controls.Add(New Label With {.Text = labelText, .AutoSize = True, .ForeColor = Theme.TextMuted, .Font = New Font("Segoe UI", 8.5F), .Margin = New Padding(0, 0, 0, 3)})
+        p.Controls.Add(New Label With {.Text = labelText, .AutoSize = True, .ForeColor = Theme.TextMuted, .Font = Theme.SemiBold(8.0F), .Margin = New Padding(0, 0, 0, 3)})
         ctl.Margin = New Padding(0)
         p.Controls.Add(ctl)
         Return p

@@ -1,8 +1,10 @@
 Imports System.Drawing.Drawing2D
+Imports System.Drawing.Text
 Imports System.IO
 
 ''' <summary>
-''' Palet Royal Navy + Coral Red + Ice White serta helper UI modern yang dipakai seluruh form.
+''' Palet Royal Navy + Coral Red + Ice White, font Poppins (bundled via PrivateFontCollection),
+''' serta helper UI modern yang dipakai seluruh form.
 ''' </summary>
 Public Module Theme
 
@@ -20,12 +22,71 @@ Public Module Theme
     Public ReadOnly Gray As Color = Color.FromArgb(100, 116, 139)       ' Neutral Slate
     Public ReadOnly GridHoverBack As Color = Color.FromArgb(238, 243, 255)
     Public ReadOnly CardEdge As Color = Color.FromArgb(228, 234, 246)
+    Public ReadOnly InputEdge As Color = Color.FromArgb(214, 222, 238)
 
-    Public ReadOnly BaseFont As New Font("Segoe UI", 10.0F)
-    Public ReadOnly BoldFont As New Font("Segoe UI", 10.0F, FontStyle.Bold)
-    Public ReadOnly TitleFont As New Font("Segoe UI", 16.0F, FontStyle.Bold)
-    Public ReadOnly SubTitleFont As New Font("Segoe UI", 13.0F, FontStyle.Bold)
+    ' ---- Bundled Poppins Font Engine ----
+    Private ReadOnly FontColl As New PrivateFontCollection()
+    Private ReadOnly FamRegular As FontFamily
+    Private ReadOnly FamMedium As FontFamily
+    Private ReadOnly FamSemiBold As FontFamily
+
+    Public ReadOnly BaseFont As Font
+    Public ReadOnly BoldFont As Font
+    Public ReadOnly TitleFont As Font
+    Public ReadOnly SubTitleFont As Font
     Public ReadOnly IconFont As New Font("Segoe MDL2 Assets", 13.0F)
+
+    Sub New()
+        Try
+            Dim dir As String = Path.Combine(AppContext.BaseDirectory, "Resources", "Fonts")
+            If Directory.Exists(dir) Then
+                For Each f As String In Directory.GetFiles(dir, "Poppins-*.ttf")
+                    FontColl.AddFontFile(f)
+                Next
+            End If
+        Catch
+        End Try
+
+        For Each fam As FontFamily In FontColl.Families
+            If fam.Name.Equals("Poppins", StringComparison.OrdinalIgnoreCase) Then
+                FamRegular = fam
+            ElseIf fam.Name.Equals("Poppins Medium", StringComparison.OrdinalIgnoreCase) Then
+                FamMedium = fam
+            ElseIf fam.Name.Equals("Poppins SemiBold", StringComparison.OrdinalIgnoreCase) Then
+                FamSemiBold = fam
+            End If
+        Next
+
+        BaseFont = UiFont(9.25F, FontStyle.Regular)
+        BoldFont = SemiBold(9.25F)
+        TitleFont = UiFont(15.0F, FontStyle.Bold)
+        SubTitleFont = UiFont(11.5F, FontStyle.Bold)
+    End Sub
+
+    ''' <summary>Membuat font Poppins (otomatis memakai bundled TTF, fallback ke system Poppins / Segoe UI).</summary>
+    Public Function UiFont(size As Single, Optional style As FontStyle = FontStyle.Regular) As Font
+        If FamRegular IsNot Nothing Then
+            If FamRegular.IsStyleAvailable(style) Then
+                Return New Font(FamRegular, size, style)
+            End If
+            Return New Font(FamRegular, size, FontStyle.Regular)
+        End If
+        Try
+            Return New Font("Poppins", size, style)
+        Catch
+            Return New Font("Segoe UI", size, style)
+        End Try
+    End Function
+
+    Public Function MediumFont(size As Single) As Font
+        If FamMedium IsNot Nothing Then Return New Font(FamMedium, size, FontStyle.Regular)
+        Return UiFont(size, FontStyle.Regular)
+    End Function
+
+    Public Function SemiBold(size As Single) As Font
+        If FamSemiBold IsNot Nothing Then Return New Font(FamSemiBold, size, FontStyle.Regular)
+        Return UiFont(size, FontStyle.Bold)
+    End Function
 
     Public Function RoundPath(r As Rectangle, radius As Integer) As GraphicsPath
         Dim p As New GraphicsPath()
@@ -54,8 +115,62 @@ Public Module Theme
         AddHandler ctl.SizeChanged, Sub(s, e) updateRegion()
     End Sub
 
+    ''' <summary>Membungkus TextBox menjadi input modern membulat dengan efek fokus Royal Navy.</summary>
+    Public Function WrapInput(tb As TextBox, Optional width As Integer = 280, Optional height As Integer = 38, Optional leadingIcon As String = "") As Panel
+        Dim focused As Boolean = False
+        Dim box As New Panel With {
+            .Size = New Size(width, height),
+            .BackColor = Color.Transparent,
+            .Cursor = Cursors.IBeam
+        }
+        tb.BorderStyle = BorderStyle.None
+        tb.BackColor = Color.White
+        tb.ForeColor = TextDark
+        tb.Font = UiFont(9.5F)
+
+        Dim leftPad As Integer = If(leadingIcon <> "", 34, 12)
+        tb.Location = New Point(leftPad, Math.Max(4, (height - tb.PreferredHeight) \ 2))
+        tb.Width = Math.Max(40, width - leftPad - 12)
+        tb.Anchor = AnchorStyles.Left Or AnchorStyles.Right
+
+        AddHandler box.Paint,
+            Sub(s, e)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+                Dim borderCol As Color = If(focused, Teal, InputEdge)
+                Dim penW As Single = If(focused, 1.6F, 1.0F)
+                Using path As GraphicsPath = RoundPath(New Rectangle(1, 1, box.Width - 3, box.Height - 3), 10),
+                      br As New SolidBrush(Color.White),
+                      pen As New Pen(borderCol, penW)
+                    g.FillPath(br, path)
+                    g.DrawPath(pen, path)
+                End Using
+                If leadingIcon <> "" Then
+                    Using fIc As New Font("Segoe MDL2 Assets", 10.5F),
+                          brIc As New SolidBrush(If(focused, Teal, TextMuted)),
+                          sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                        g.DrawString(leadingIcon, fIc, brIc, New RectangleF(8, 0, 22, box.Height), sfC)
+                    End Using
+                End If
+            End Sub
+        AddHandler box.Click, Sub(s, e) tb.Focus()
+        AddHandler tb.GotFocus,
+            Sub(s, e)
+                focused = True
+                box.Invalidate()
+            End Sub
+        AddHandler tb.LostFocus,
+            Sub(s, e)
+                focused = False
+                box.Invalidate()
+            End Sub
+        box.Controls.Add(tb)
+        Return box
+    End Function
+
     ''' <summary>Animasi fade-in halus saat Form dibuka.</summary>
-    Public Sub FadeInForm(f As Form, Optional stepAmt As Double = 0.12)
+    Public Sub FadeInForm(f As Form, Optional stepAmt As Double = 0.14)
         f.Opacity = 0.0
         Dim t As New System.Windows.Forms.Timer With {.Interval = 16}
         AddHandler t.Tick,
@@ -76,13 +191,13 @@ Public Module Theme
         AddHandler f.Shown, Sub(s, e) t.Start()
     End Sub
 
-    Public Function MakeButton(text As String, back As Color, Optional width As Integer = 110) As Button
+    Public Function MakeButton(text As String, back As Color, Optional width As Integer = 114) As Button
         Dim b As New Button With {
             .Text = text,
             .BackColor = back,
             .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat,
-            .Font = BoldFont,
+            .Font = SemiBold(8.75F),
             .Size = New Size(width, 38),
             .Cursor = Cursors.Hand,
             .UseVisualStyleBackColor = False,
@@ -128,9 +243,9 @@ Public Module Theme
         g.ColumnHeadersHeight = 44
         g.ColumnHeadersDefaultCellStyle.BackColor = SidebarBack
         g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White
-        g.ColumnHeadersDefaultCellStyle.Font = BoldFont
+        g.ColumnHeadersDefaultCellStyle.Font = SemiBold(9.0F)
         g.ColumnHeadersDefaultCellStyle.SelectionBackColor = SidebarBack
-        g.DefaultCellStyle.Font = BaseFont
+        g.DefaultCellStyle.Font = UiFont(9.0F)
         g.DefaultCellStyle.ForeColor = TextDark
         g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(224, 234, 255)
         g.DefaultCellStyle.SelectionForeColor = TextDark

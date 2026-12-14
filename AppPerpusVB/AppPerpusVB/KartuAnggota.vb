@@ -56,13 +56,13 @@ Public Module KartuAnggota
 
         Dim x As Single = e.MarginBounds.Left
         Dim y As Single = e.MarginBounds.Top
-        Dim teal As Color = Color.FromArgb(0, 153, 153)
+        Dim teal As Color = Theme.SidebarBack
 
-        Using fHead As New Font("Segoe UI", 10.5F, FontStyle.Bold),
-              fSmall As New Font("Segoe UI", 7.5F),
-              fLabel As New Font("Segoe UI", 8.0F),
-              fValue As New Font("Segoe UI", 9.0F, FontStyle.Bold),
-              fHint As New Font("Segoe UI", 8.0F, FontStyle.Italic),
+        Using fHead As Font = Theme.UiFont(10.0F, FontStyle.Bold),
+              fSmall As Font = Theme.UiFont(7.25F),
+              fLabel As Font = Theme.UiFont(7.75F),
+              fValue As Font = Theme.SemiBold(8.5F),
+              fHint As Font = Theme.UiFont(7.5F, FontStyle.Italic),
               brTeal As New SolidBrush(teal),
               brWhite As New SolidBrush(Color.White),
               brDark As New SolidBrush(Color.FromArgb(40, 40, 40)),

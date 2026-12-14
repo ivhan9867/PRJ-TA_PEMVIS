@@ -118,9 +118,10 @@ Public Class TransaksiPanel
             rowButtons.Add(b)
             pnlButtons.Controls.Add(b)
         Next
-        txtSearch.Margin = New Padding(0, 6, 0, 0)
+        Dim searchBox As Panel = Theme.WrapInput(txtSearch, 270, 38, ChrW(&HE721))
+        searchBox.Margin = New Padding(0, 0, 0, 0)
         bar.Controls.Add(pnlButtons, 0, 0)
-        bar.Controls.Add(txtSearch, 1, 0)
+        bar.Controls.Add(searchBox, 1, 0)
         t.Controls.Add(bar, 0, 0)
 
         ' tabel utama

@@ -42,7 +42,7 @@ Public Class PanelPengaturan
 
         ' ---- Card 1: Aturan Peminjaman ----
         Dim card1 As Panel = MakeCard("Aturan Peminjaman")
-        Dim t1 As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 2}
+        Dim t1 As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 2, .BackColor = Color.White}
         t1.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 210.0F))
         t1.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         Dim r1 As Integer = 0
@@ -59,7 +59,7 @@ Public Class PanelPengaturan
 
         ' ---- Card 2: Identitas Instansi & Laporan ----
         Dim card2 As Panel = MakeCard("Identitas Instansi & Kop Laporan")
-        Dim t2 As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 2}
+        Dim t2 As New TableLayoutPanel With {.AutoSize = True, .ColumnCount = 2, .BackColor = Color.White}
         t2.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 210.0F))
         t2.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         Dim r2 As Integer = 0
@@ -77,7 +77,7 @@ Public Class PanelPengaturan
 
         ' ---- Card 3: Backup Database ----
         Dim card3 As Panel = MakeCard("Pemeliharaan Database")
-        Dim pnlDb As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.TopDown, .WrapContents = False}
+        Dim pnlDb As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.TopDown, .WrapContents = False, .BackColor = Color.White}
         pnlDb.Controls.Add(New Label With {
             .Text = "Ekspor seluruh struktur tabel dan data dari database '" & Db.DatabaseName & "' ke file .sql untuk cadangan.",
             .ForeColor = Theme.TextMuted, .AutoSize = True, .Margin = New Padding(0, 0, 0, 10)})
@@ -97,10 +97,26 @@ Public Class PanelPengaturan
         Dim card As New FlowLayoutPanel With {
             .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
             .FlowDirection = FlowDirection.TopDown, .WrapContents = False,
-            .MinimumSize = New Size(720, 0),
-            .BackColor = Color.White, .Padding = New Padding(24, 18, 24, 18),
-            .Margin = New Padding(0, 0, 0, 16)}
-        card.Controls.Add(New Label With {.Text = judul, .Font = Theme.SubTitleFont, .ForeColor = Theme.Teal, .AutoSize = True, .Margin = New Padding(0, 0, 0, 10)})
+            .MinimumSize = New Size(740, 0),
+            .BackColor = Theme.PageBack, .Padding = New Padding(26, 20, 26, 22),
+            .Margin = New Padding(0, 0, 0, 14)}
+        AddHandler card.Paint,
+            Sub(s, e)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias
+                g.Clear(Theme.PageBack)
+                Using sh As System.Drawing.Drawing2D.GraphicsPath = Theme.RoundPath(New Rectangle(3, 4, card.Width - 6, card.Height - 6), 16),
+                      shBr As New SolidBrush(Color.FromArgb(12, 11, 42, 107))
+                    g.FillPath(shBr, sh)
+                End Using
+                Using path As System.Drawing.Drawing2D.GraphicsPath = Theme.RoundPath(New Rectangle(1, 1, card.Width - 5, card.Height - 5), 16),
+                      br As New SolidBrush(Color.White),
+                      pen As New Pen(Theme.CardEdge, 1.0F)
+                    g.FillPath(br, path)
+                    g.DrawPath(pen, path)
+                End Using
+            End Sub
+        card.Controls.Add(New Label With {.Text = judul, .Font = Theme.SubTitleFont, .ForeColor = Theme.Teal, .BackColor = Color.White, .AutoSize = True, .Margin = New Padding(0, 0, 0, 12)})
         Return card
     End Function
 

@@ -188,9 +188,9 @@ Friend Class StatCard
         Dim tw As Single = Math.Max(40.0F, Width - tx - 14.0F)
 
         Using fIcon As New Font("Segoe MDL2 Assets", 19.0F),
-              fVal As New Font("Segoe UI", 22.0F, FontStyle.Bold),
-              fTitle As New Font("Segoe UI", 9.5F, FontStyle.Bold),
-              fCap As New Font("Segoe UI", 8.5F),
+              fVal As Font = Theme.UiFont(20.0F, FontStyle.Bold),
+              fTitle As Font = Theme.SemiBold(9.0F),
+              fCap As Font = Theme.UiFont(7.8F),
               brWhite As New SolidBrush(Color.White),
               brVal As New SolidBrush(If(alert, DrawUtil.Coral, Theme.TextDark)),
               brTitle As New SolidBrush(Theme.TextMuted),
@@ -198,9 +198,9 @@ Friend Class StatCard
               sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
               sfTrim As New StringFormat With {.Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
             g.DrawString(glyph, fIcon, brWhite, iconRect, sfCenter)
-            g.DrawString(displayNum.ToString("N0", Idn), fVal, brVal, New RectangleF(tx, by - 4.0F, tw, 34.0F), sfTrim)
-            g.DrawString(title, fTitle, brTitle, New RectangleF(tx, by + 30.0F, tw, 20.0F), sfTrim)
-            g.DrawString(caption, fCap, brCap, New RectangleF(tx, by + 48.0F, tw, 18.0F), sfTrim)
+            g.DrawString(displayNum.ToString("N0", Idn), fVal, brVal, New RectangleF(tx, by - 7.0F, tw, 34.0F), sfTrim)
+            g.DrawString(title, fTitle, brTitle, New RectangleF(tx, by + 27.0F, tw, 19.0F), sfTrim)
+            g.DrawString(caption, fCap, brCap, New RectangleF(tx, by + 46.0F, tw, 17.0F), sfTrim)
         End Using
     End Sub
 
@@ -236,14 +236,14 @@ Friend Class CardPanel
         Dim pb As Color = If(Parent IsNot Nothing, Parent.BackColor, Theme.PageBack)
         DrawUtil.PaintCardBackground(g, Width, Height, pb, Color.White, DrawUtil.EdgeColor)
         Using br As New SolidBrush(Theme.TextDark),
-              fTitle As New Font("Segoe UI", 11.5F, FontStyle.Bold)
-            g.DrawString(title, fTitle, br, 18.0F, 15.0F)
+              fTitle As Font = Theme.UiFont(10.75F, FontStyle.Bold)
+            g.DrawString(title, fTitle, br, 18.0F, 14.0F)
         End Using
         If subtitle <> "" Then
             Using brSub As New SolidBrush(Theme.TextMuted),
-                  fSub As New Font("Segoe UI", 8.5F),
+                  fSub As Font = Theme.UiFont(8.0F),
                   sfR As New StringFormat With {.Alignment = StringAlignment.Far}
-                g.DrawString(subtitle, fSub, brSub, New RectangleF(18.0F, 18.0F, Width - 36.0F, 22.0F), sfR)
+                g.DrawString(subtitle, fSub, brSub, New RectangleF(18.0F, 17.0F, Width - 36.0F, 22.0F), sfR)
             End Using
         End If
     End Sub
@@ -339,8 +339,8 @@ Friend Class TodayStatusControl
         Dim labels() As String = {"Buku Dipinjam", "Tempo 7 Hari", "Stok Habis"}
         Dim vals() As Integer = {m1Val, m2Val, m3Val}
 
-        Using fNum As New Font("Segoe UI", 16.0F, FontStyle.Bold),
-              fLbl As New Font("Segoe UI", 8.5F),
+        Using fNum As Font = Theme.UiFont(15.0F, FontStyle.Bold),
+              fLbl As Font = Theme.UiFont(7.8F),
               brTile As New SolidBrush(DrawUtil.SoftIce),
               brNum As New SolidBrush(DrawUtil.Navy),
               brRed As New SolidBrush(DrawUtil.Coral),
@@ -374,17 +374,17 @@ Friend Class TodayStatusControl
             g.FillPath(sBr, stripe)
         End Using
 
-        Using fLeft As New Font("Segoe UI", 10.0F, FontStyle.Bold),
-              fRight As New Font("Segoe UI", 12.0F, FontStyle.Bold),
-              fSub As New Font("Segoe UI", 8.5F),
+        Using fLeft As Font = Theme.SemiBold(9.25F),
+              fRight As Font = Theme.UiFont(11.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(7.8F),
               brDark As New SolidBrush(Theme.TextDark),
               brAcc As New SolidBrush(barColor),
               brMuted As New SolidBrush(Theme.TextMuted),
               sfMidL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center},
               sfR As New StringFormat With {.Alignment = StringAlignment.Far, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
-            g.DrawString(bannerLeft, fLeft, brDark, New RectangleF(20.0F, by, Width * 0.42F, bh), sfMidL)
-            g.DrawString(bannerRightTitle, fRight, brAcc, New RectangleF(Width * 0.42F, by + 6.0F, Width * 0.54F, bh * 0.5F), sfR)
-            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(Width * 0.42F, by + bh * 0.5F, Width * 0.54F, bh * 0.42F), sfR)
+            g.DrawString(bannerLeft, fLeft, brDark, New RectangleF(20.0F, by, Width * 0.4F, bh), sfMidL)
+            g.DrawString(bannerRightTitle, fRight, brAcc, New RectangleF(Width * 0.4F, by + 5.0F, Width * 0.56F, bh * 0.48F), sfR)
+            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(Width * 0.4F, by + bh * 0.5F, Width * 0.56F, bh * 0.42F), sfR)
         End Using
     End Sub
 
@@ -467,7 +467,7 @@ Friend Class BarChart
         g.Clear(Color.White)
 
         ' Legend
-        Using fLeg As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+        Using fLeg As Font = Theme.SemiBold(8.0F),
               brA As New SolidBrush(DrawUtil.Navy),
               brB As New SolidBrush(DrawUtil.Coral),
               brTxt As New SolidBrush(Theme.TextMuted)
@@ -476,7 +476,7 @@ Friend Class BarChart
                 g.FillPath(brA, p1)
             End Using
             g.DrawString(legendA, fLeg, brTxt, x + 17.0F, 1.0F)
-            x += 105.0F
+            x += 110.0F
             Using p2 As GraphicsPath = DrawUtil.RoundRect(New RectangleF(x, 3.0F, 12.0F, 12.0F), 3.0F)
                 g.FillPath(brB, p2)
             End Using
@@ -503,7 +503,7 @@ Friend Class BarChart
 
         Using penGrid As New Pen(DrawUtil.GridColor, 1.0F),
               brLbl As New SolidBrush(Theme.TextMuted),
-              fAxis As New Font("Segoe UI", 8.0F),
+              fAxis As Font = Theme.UiFont(7.5F),
               sfR As New StringFormat With {.Alignment = StringAlignment.Far}
             For stepIdx As Integer = 0 To 4
                 Dim val As Integer = CInt(yMax * stepIdx / 4.0)
@@ -522,7 +522,7 @@ Friend Class BarChart
               brB As New SolidBrush(DrawUtil.Coral),
               brHi As New SolidBrush(Color.FromArgb(242, 245, 253)),
               brLbl As New SolidBrush(Theme.TextMuted),
-              fAxis As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+              fAxis As Font = Theme.SemiBold(8.0F),
               sfC As New StringFormat With {.Alignment = StringAlignment.Center}
             For i As Integer = 0 To labels.Length - 1
                 Dim gx As Single = leftPad + i * groupW
@@ -551,7 +551,7 @@ Friend Class BarChart
         ' Tooltip hover
         If hoverIdx >= 0 AndAlso hoverIdx < labels.Length Then
             Dim tipText As String = $"{labels(hoverIdx)}: {CInt(serA(hoverIdx))} pinjam, {CInt(serB(hoverIdx))} kembali"
-            Using fTip As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Using fTip As Font = Theme.SemiBold(7.8F),
                   brBg As New SolidBrush(DrawUtil.Navy),
                   brW As New SolidBrush(Color.White)
                 Dim sz As SizeF = g.MeasureString(tipText, fTip)
@@ -648,13 +648,13 @@ Friend Class DonutChart
         End If
 
         ' Angka total di tengah donut
-        Using fNum As New Font("Segoe UI", 17.0F, FontStyle.Bold),
-              fSub As New Font("Segoe UI", 8.5F),
+        Using fNum As Font = Theme.UiFont(16.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(7.8F),
               brDark As New SolidBrush(Theme.TextDark),
               brMuted As New SolidBrush(Theme.TextMuted),
               sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
             Dim dispTot As Integer = CInt(Math.Round(total * eased))
-            g.DrawString(dispTot.ToString("N0", Idn), fNum, brDark, New RectangleF(dx, dy + size * 0.34F, size, 28.0F), sf)
+            g.DrawString(dispTot.ToString("N0", Idn), fNum, brDark, New RectangleF(dx, dy + size * 0.33F, size, 28.0F), sf)
             g.DrawString("transaksi", fSub, brMuted, New RectangleF(dx, dy + size * 0.56F, size, 18.0F), sf)
         End Using
 
@@ -665,8 +665,8 @@ Friend Class DonutChart
             ("Terlambat", vTelat, DrawUtil.Coral)
         }
         Dim ly As Single = (Height - items.Length * 44.0F) / 2.0F + 4.0F
-        Using fLbl As New Font("Segoe UI", 9.0F, FontStyle.Bold),
-              fPct As New Font("Segoe UI", 8.5F),
+        Using fLbl As Font = Theme.SemiBold(8.5F),
+              fPct As Font = Theme.UiFont(7.8F),
               brDark As New SolidBrush(Theme.TextDark),
               brMuted As New SolidBrush(Theme.TextMuted)
             For Each it In items
@@ -803,7 +803,7 @@ Friend Class TopBooksControl
             Dim avSize As Single = 36.0F
             Dim avRect As New RectangleF(cx + (cardW - avSize) / 2.0F, cy + 14.0F, avSize, avSize)
             Using brAv As New SolidBrush(Color.FromArgb(55, 255, 255, 255)),
-                  fRk As New Font("Segoe UI", 11.0F, FontStyle.Bold),
+                  fRk As Font = Theme.UiFont(10.0F, FontStyle.Bold),
                   brW As New SolidBrush(Color.White),
                   sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
                 g.FillEllipse(brAv, avRect)
@@ -811,22 +811,22 @@ Friend Class TopBooksControl
             End Using
 
             ' Judul + Pengarang + Pill Badge bawah
-            Using fTitle As New Font("Segoe UI", 9.5F, FontStyle.Bold),
-                  fAuth As New Font("Segoe UI", 8.0F),
-                  fPill As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Using fTitle As Font = Theme.SemiBold(8.75F),
+                  fAuth As Font = Theme.UiFont(7.5F),
+                  fPill As Font = Theme.SemiBold(7.8F),
                   brW As New SolidBrush(Color.White),
                   brSoft As New SolidBrush(Color.FromArgb(225, 255, 255, 255)),
                   sfTitle As New StringFormat With {.Alignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter},
                   sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-                g.DrawString(item.Judul, fTitle, brW, New RectangleF(cx + 8.0F, cy + 56.0F, cardW - 16.0F, 36.0F), sfTitle)
-                g.DrawString(item.Pengarang, fAuth, brSoft, New RectangleF(cx + 8.0F, cy + 92.0F, cardW - 16.0F, 18.0F), sfTitle)
+                g.DrawString(item.Judul, fTitle, brW, New RectangleF(cx + 8.0F, cy + 54.0F, cardW - 16.0F, 38.0F), sfTitle)
+                g.DrawString(item.Pengarang, fAuth, brSoft, New RectangleF(cx + 8.0F, cy + 93.0F, cardW - 16.0F, 18.0F), sfTitle)
 
-                Dim pillRect As New RectangleF(cx + 12.0F, cy + rect.Height - 36.0F, cardW - 24.0F, 26.0F)
+                Dim pillRect As New RectangleF(cx + 10.0F, cy + rect.Height - 36.0F, cardW - 20.0F, 26.0F)
                 Using pp As GraphicsPath = DrawUtil.RoundRect(pillRect, 9.0F),
                       brPill As New SolidBrush(Color.FromArgb(58, 255, 255, 255))
                     g.FillPath(brPill, pp)
                 End Using
-                g.DrawString($"{item.Jumlah}x dipinjam • {rankLabels(i).Split(" "c)(0)}", fPill, brW, pillRect, sfC)
+                g.DrawString($"{item.Jumlah}x dipinjam", fPill, brW, pillRect, sfC)
             End Using
         Next
     End Sub
