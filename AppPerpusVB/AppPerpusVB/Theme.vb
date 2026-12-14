@@ -1,23 +1,52 @@
+Imports System.Drawing.Drawing2D
 Imports System.IO
 
-''' <summary>Warna, font, dan helper UI yang dipakai semua form.</summary>
+''' <summary>Warna, font, dan helper UI modern yang dipakai semua form.</summary>
 Public Module Theme
 
     Public ReadOnly Teal As Color = Color.FromArgb(0, 153, 153)
     Public ReadOnly TealDark As Color = Color.FromArgb(0, 120, 120)
-    Public ReadOnly SidebarBack As Color = Color.FromArgb(33, 43, 54)
-    Public ReadOnly PageBack As Color = Color.FromArgb(241, 244, 247)
-    Public ReadOnly TextDark As Color = Color.FromArgb(51, 51, 51)
-    Public ReadOnly TextMuted As Color = Color.FromArgb(105, 112, 120)
+    Public ReadOnly SidebarBack As Color = Color.FromArgb(26, 35, 46)
+    Public ReadOnly PageBack As Color = Color.FromArgb(241, 245, 249)
+    Public ReadOnly TextDark As Color = Color.FromArgb(30, 41, 59)
+    Public ReadOnly TextMuted As Color = Color.FromArgb(100, 116, 139)
     Public ReadOnly Danger As Color = Color.FromArgb(220, 53, 69)
     Public ReadOnly Amber As Color = Color.FromArgb(240, 160, 40)
     Public ReadOnly Gray As Color = Color.FromArgb(108, 117, 125)
+    Public ReadOnly GridHoverBack As Color = Color.FromArgb(232, 247, 247)
 
     Public ReadOnly BaseFont As New Font("Segoe UI", 10.0F)
     Public ReadOnly BoldFont As New Font("Segoe UI", 10.0F, FontStyle.Bold)
     Public ReadOnly TitleFont As New Font("Segoe UI", 16.0F, FontStyle.Bold)
     Public ReadOnly SubTitleFont As New Font("Segoe UI", 13.0F, FontStyle.Bold)
     Public ReadOnly IconFont As New Font("Segoe MDL2 Assets", 13.0F)
+
+    Public Function RoundPath(r As Rectangle, radius As Integer) As GraphicsPath
+        Dim p As New GraphicsPath()
+        Dim d As Integer = radius * 2
+        If r.Width <= d OrElse r.Height <= d OrElse radius <= 0 Then
+            p.AddRectangle(r)
+            Return p
+        End If
+        p.AddArc(r.X, r.Y, d, d, 180, 90)
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90)
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90)
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90)
+        p.CloseFigure()
+        Return p
+    End Function
+
+    Public Sub ApplyRounded(ctl As Control, Optional radius As Integer = 8)
+        Dim updateRegion As Action =
+            Sub()
+                If ctl.Width <= 0 OrElse ctl.Height <= 0 Then Return
+                Using path As GraphicsPath = RoundPath(New Rectangle(0, 0, ctl.Width, ctl.Height), radius)
+                    ctl.Region = New Region(path)
+                End Using
+            End Sub
+        updateRegion()
+        AddHandler ctl.SizeChanged, Sub(s, e) updateRegion()
+    End Sub
 
     Public Function MakeButton(text As String, back As Color, Optional width As Integer = 110) As Button
         Dim b As New Button With {
@@ -38,6 +67,7 @@ Public Module Theme
             Sub(s, e)
                 b.BackColor = If(b.Enabled, back, Color.FromArgb(190, 196, 200))
             End Sub
+        ApplyRounded(b, 8)
         Return b
     End Function
 
@@ -63,11 +93,11 @@ Public Module Theme
         g.BackgroundColor = Color.White
         g.BorderStyle = BorderStyle.None
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
-        g.GridColor = Color.FromArgb(230, 233, 236)
+        g.GridColor = Color.FromArgb(230, 236, 240)
         g.EnableHeadersVisualStyles = False
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-        g.ColumnHeadersHeight = 40
+        g.ColumnHeadersHeight = 42
         g.ColumnHeadersDefaultCellStyle.BackColor = Teal
         g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White
         g.ColumnHeadersDefaultCellStyle.Font = BoldFont
@@ -76,11 +106,31 @@ Public Module Theme
         g.DefaultCellStyle.ForeColor = TextDark
         g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 235, 235)
         g.DefaultCellStyle.SelectionForeColor = TextDark
-        g.RowTemplate.Height = 34
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(247, 250, 250)
-        g.DefaultCellStyle.Padding = New Padding(4, 0, 4, 0)
-        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(4, 0, 4, 0)
+        g.RowTemplate.Height = 36
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252)
+        g.DefaultCellStyle.Padding = New Padding(6, 0, 6, 0)
+        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(6, 0, 6, 0)
         EnableDoubleBuffer(g)
+
+        ' Efek hover baris yang halus
+        Dim hoverRow As Integer = -1
+        AddHandler g.CellMouseEnter,
+            Sub(s, e)
+                If e.RowIndex >= 0 AndAlso e.RowIndex <> hoverRow Then
+                    If hoverRow >= 0 AndAlso hoverRow < g.Rows.Count Then
+                        g.Rows(hoverRow).DefaultCellStyle.BackColor = Color.Empty
+                    End If
+                    hoverRow = e.RowIndex
+                    g.Rows(hoverRow).DefaultCellStyle.BackColor = GridHoverBack
+                End If
+            End Sub
+        AddHandler g.MouseLeave,
+            Sub(s, e)
+                If hoverRow >= 0 AndAlso hoverRow < g.Rows.Count Then
+                    g.Rows(hoverRow).DefaultCellStyle.BackColor = Color.Empty
+                End If
+                hoverRow = -1
+            End Sub
     End Sub
 
     Public Function LoadImage(fileName As String) As Image

@@ -1,15 +1,20 @@
 ''' <summary>
 ''' Identitas yang tampil di kop, tanda tangan laporan, dan kartu anggota.
-''' Ubah nilainya di sini kapan saja.
+''' Dapat diubah langsung lewat menu Pengaturan.
 ''' </summary>
 Public Module LaporanInfo
-    Public Const Unit As String = "Direktorat Perpustakaan"
-    Public Const Universitas As String = "Universitas Negeri Surabaya"
-    Public Const Alamat As String = "Surabaya, Jawa Timur"
-    Public Const Instansi As String = Unit & " " & Universitas
+    Public Property Unit As String = "Direktorat Perpustakaan"
+    Public Property Universitas As String = "Universitas Negeri Surabaya"
+    Public Property Alamat As String = "Surabaya, Jawa Timur"
 
-    Public Const Kota As String = "Surabaya"
-    Public Const Penandatangan As String = "Ivhan Afika Prila"
+    Public ReadOnly Property Instansi As String
+        Get
+            Return (Unit & " " & Universitas).Trim()
+        End Get
+    End Property
+
+    Public Property Kota As String = "Surabaya"
+    Public Property Penandatangan As String = "Ivhan Afika Prila"
     ''' <summary>Tulisan di atas nama penanda tangan, contoh: "Kepala Perpustakaan".</summary>
-    Public Const Jabatan As String = "Direktorat Perpustakaan"
+    Public Property Jabatan As String = "Direktorat Perpustakaan"
 End Module

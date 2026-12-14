@@ -33,7 +33,12 @@ Public Class FormLogin
         txtPassword.Location = New Point(50, 229)
         chkShow.Location = New Point(52, 264)
         btnLogin.Location = New Point(50, 305)
-        left.Controls.AddRange(New Control() {lblHello, lblSub, lblInst, lblUser, txtUsername, lblPass, txtPassword, chkShow, btnLogin})
+        Dim lnkDb As New LinkLabel With {
+            .Text = "Pengaturan Koneksi Database", .AutoSize = True,
+            .LinkColor = Theme.TextMuted, .ActiveLinkColor = Theme.Teal,
+            .Font = New Font("Segoe UI", 8.5F), .Location = New Point(50, 360)}
+        AddHandler lnkDb.LinkClicked, Sub(s, e) BukaPengaturanDb()
+        left.Controls.AddRange(New Control() {lblHello, lblSub, lblInst, lblUser, txtUsername, lblPass, txtPassword, chkShow, btnLogin, lnkDb})
 
         ' sisi kanan: gambar
         Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.FromArgb(232, 246, 246)}
@@ -95,8 +100,64 @@ Public Class FormLogin
         Catch ex As MySqlException
             Theme.Fail("Tidak dapat terhubung ke database." & vbCrLf & vbCrLf &
                        "Pastikan MySQL berjalan, database '" & Db.DatabaseName & "' sudah di-import, " &
-                       "dan pengaturan koneksi di Db.vb sudah benar." & vbCrLf & vbCrLf & ex.Message)
+                       "dan pengaturan koneksi sudah benar (klik 'Pengaturan Koneksi Database')." & vbCrLf & vbCrLf & ex.Message)
         End Try
+    End Sub
+
+    Private Sub BukaPengaturanDb()
+        Using dlg As New Form With {
+            .Text = "Pengaturan Koneksi MySQL",
+            .ClientSize = New Size(420, 290),
+            .FormBorderStyle = FormBorderStyle.FixedDialog,
+            .StartPosition = FormStartPosition.CenterParent,
+            .MaximizeBox = False, .MinimizeBox = False,
+            .BackColor = Color.White, .Font = Theme.BaseFont}
+            Dim t As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .Padding = New Padding(20)}
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Absolute, 115.0F))
+            t.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+
+            Dim txtHost As New TextBox With {.Text = Db.Host, .Dock = DockStyle.Fill}
+            Dim txtPort As New TextBox With {.Text = Db.Port, .Dock = DockStyle.Fill}
+            Dim txtDb As New TextBox With {.Text = Db.DatabaseName, .Dock = DockStyle.Fill}
+            Dim txtUser As New TextBox With {.Text = Db.DbUser, .Dock = DockStyle.Fill}
+            Dim txtPass As New TextBox With {.Text = Db.DbPassword, .Dock = DockStyle.Fill, .UseSystemPasswordChar = True}
+
+            Dim rows As (String, Control)() = {
+                ("Host", txtHost), ("Port", txtPort), ("Database", txtDb),
+                ("User", txtUser), ("Password", txtPass)
+            }
+            For i As Integer = 0 To rows.Length - 1
+                t.Controls.Add(New Label With {.Text = rows(i).Item1, .AutoSize = True, .ForeColor = Theme.TextMuted, .Margin = New Padding(0, 6, 8, 6)}, 0, i)
+                rows(i).Item2.Margin = New Padding(0, 3, 0, 6)
+                t.Controls.Add(rows(i).Item2, 1, i)
+            Next
+
+            Dim pnlBtn As New FlowLayoutPanel With {.Dock = DockStyle.Fill, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(0, 10, 0, 0)}
+            Dim btnSimpan As Button = Theme.MakeButton("SIMPAN", Theme.Teal, 100)
+            Dim btnTes As Button = Theme.MakeButton("TES KONEKSI", Theme.Gray, 130)
+            pnlBtn.Controls.Add(btnSimpan)
+            pnlBtn.Controls.Add(btnTes)
+            t.Controls.Add(pnlBtn, 0, rows.Length)
+            t.SetColumnSpan(pnlBtn, 2)
+            dlg.Controls.Add(t)
+
+            AddHandler btnTes.Click,
+                Sub(s2, e2)
+                    Dim err As String = ""
+                    If Db.TestConnection(txtHost.Text, txtPort.Text, txtDb.Text, txtUser.Text, txtPass.Text, err) Then
+                        Theme.Info("Koneksi ke database '" & txtDb.Text.Trim() & "' berhasil!")
+                    Else
+                        Theme.Fail("Koneksi gagal:" & vbCrLf & err)
+                    End If
+                End Sub
+            AddHandler btnSimpan.Click,
+                Sub(s2, e2)
+                    Db.SimpanConfig(txtHost.Text, txtPort.Text, txtDb.Text, txtUser.Text, txtPass.Text)
+                    Theme.Toast("Konfigurasi database disimpan")
+                    dlg.DialogResult = DialogResult.OK
+                End Sub
+            dlg.ShowDialog(Me)
+        End Using
     End Sub
 
 End Class

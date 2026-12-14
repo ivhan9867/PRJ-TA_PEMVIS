@@ -28,6 +28,7 @@ Public Class FormPeminjamanBaru
     Private ReadOnly btnAnggota As Button = Theme.MakeButton("PILIH", Theme.Teal, 90)
     Private ReadOnly txtBuku As New TextBox With {.ReadOnly = True, .Width = 200, .Font = Theme.BaseFont, .PlaceholderText = "Pilih Buku"}
     Private ReadOnly btnBuku As Button = Theme.MakeButton("PILIH", Theme.Teal, 90)
+    Private ReadOnly txtScan As New TextBox With {.Width = 300, .Font = Theme.BaseFont, .PlaceholderText = "Scan / ketik ID Buku lalu tekan Enter"}
     Private ReadOnly lblInfoBuku As New Label With {.AutoSize = True, .ForeColor = Theme.TextMuted, .MaximumSize = New Size(300, 0)}
     Private ReadOnly nudJumlah As New NumericUpDown With {.Minimum = 1, .Maximum = 9999, .Value = 1, .Width = 100, .Font = Theme.BaseFont}
     Private ReadOnly btnTambah As Button = Theme.MakeButton("TAMBAH KE DAFTAR", Theme.Teal, 200)
@@ -70,6 +71,7 @@ Public Class FormPeminjamanBaru
         t.Controls.Add(New Label With {.Text = "Pilih buku yang dipinjam", .Font = Theme.BoldFont, .ForeColor = Theme.TextDark, .AutoSize = True, .Margin = New Padding(0, 16, 0, 6)}, 0, row)
         t.SetColumnSpan(t.GetControlFromPosition(0, row), 2)
         row += 1
+        AddRow(t, row, "Scan Cepat ID", txtScan)
         AddRow(t, row, "Buku", Pair(txtBuku, btnBuku))
         AddRow(t, row, "", lblInfoBuku)
         AddRow(t, row, "Jumlah Pinjam", nudJumlah)
@@ -114,6 +116,13 @@ Public Class FormPeminjamanBaru
         AddHandler dtpPinjam.ValueChanged, Sub(s, e) HitungKembali()
         AddHandler btnAnggota.Click, Sub(s, e) PilihAnggota()
         AddHandler btnBuku.Click, Sub(s, e) PilihBuku()
+        AddHandler txtScan.KeyDown,
+            Sub(s, e)
+                If e.KeyCode = Keys.Enter Then
+                    e.SuppressKeyPress = True
+                    ScanCepatBuku()
+                End If
+            End Sub
         AddHandler btnTambah.Click, Sub(s, e) TambahKeDaftar()
         AddHandler btnHapus.Click, Sub(s, e) HapusDariDaftar()
         AddHandler btnSave.Click, Sub(s, e) Simpan()
@@ -213,6 +222,43 @@ Public Class FormPeminjamanBaru
             txtAnggota.Text = idAnggota & " - " & r("Nama_Anggota").ToString()
             MuatStatusAnggota()
         End Using
+    End Sub
+
+    Private Sub ScanCepatBuku()
+        Dim kode As String = txtScan.Text.Trim()
+        If kode = "" Then Return
+        Try
+            Dim dt As DataTable = Db.GetTable(
+                "SELECT bk.ID_Buku, bk.Judul_Buku, bk.Pengarang_Buku, pnb.Nama_Penerbit, bk.Stok " &
+                "FROM buku bk INNER JOIN penerbit pnb ON pnb.ID_Penerbit = bk.ID_Penerbit " &
+                "WHERE bk.ID_Buku = @id LIMIT 1",
+                Db.P("@id", kode))
+            If dt.Rows.Count = 0 Then
+                Theme.Toast("ID Buku '" & kode & "' tidak ditemukan", Tone.Peringatan)
+                txtScan.SelectAll()
+                Return
+            End If
+            Dim r As DataRow = dt.Rows(0)
+            Dim stok As Integer = Convert.ToInt32(r("Stok"))
+            If stok <= 0 Then
+                Theme.Warn("Stok buku '" & r("Judul_Buku").ToString() & "' sedang habis.")
+                txtScan.Clear()
+                Return
+            End If
+            bukuDipilih = New CartItem With {
+                .IdBuku = r("ID_Buku").ToString(),
+                .Judul = r("Judul_Buku").ToString(),
+                .Pengarang = r("Pengarang_Buku").ToString(),
+                .Penerbit = r("Nama_Penerbit").ToString(),
+                .Stok = stok
+            }
+            nudJumlah.Value = 1
+            TambahKeDaftar()
+            txtScan.Clear()
+            txtScan.Focus()
+        Catch ex As Exception
+            Theme.Fail("Gagal mencari buku." & vbCrLf & ex.Message)
+        End Try
     End Sub
 
     Private Sub PilihBuku()
