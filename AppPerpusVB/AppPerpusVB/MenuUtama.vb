@@ -3,6 +3,7 @@ Imports System.Globalization
 Public Class MenuUtama
     Inherits Form
 
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property LogoutRequested As Boolean = False
 
     Private ReadOnly content As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.PageBack}
@@ -261,6 +262,7 @@ Friend Class SideItem
         End If
     End Sub
 
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property Selected As Boolean
         Get
             Return isSelected

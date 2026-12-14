@@ -8,6 +8,7 @@ Public Class PickerDialog
 
     Private Const MaxRows As Integer = 200
 
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property SelectedRow As DataRow = Nothing
 
     Private ReadOnly selectSql As String
