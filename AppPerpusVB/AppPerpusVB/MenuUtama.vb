@@ -13,10 +13,9 @@ Public Class MenuUtama
     Private ReadOnly tip As New ToolTip()
     Private ReadOnly lblWelcome As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = Theme.UiFont(11.25F, FontStyle.Bold)}
     Private ReadOnly lblDate As New Label With {.AutoSize = False, .Height = 18, .ForeColor = Theme.TextMuted, .Font = Theme.UiFont(8.0F), .AutoEllipsis = True}
-    Private ReadOnly btnToggle As New Button With {
+    Private ReadOnly btnToggle As New RoundedButton(Color.FromArgb(244, 246, 251), Theme.SidebarBack, 10) With {
         .Text = ChrW(&HE700), .Font = Theme.IconFont,
-        .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.SidebarBack,
-        .Size = New Size(38, 38), .Cursor = Cursors.Hand}
+        .Size = New Size(38, 38)}
     Private ReadOnly btnBell As New HeaderPillButton(ChrW(&HEA8F), "Semua Aman", False)
     Private ReadOnly btnProfile As New HeaderPillButton("", "", True)
     Private ReadOnly profileMenu As New ContextMenuStrip()
@@ -52,7 +51,8 @@ Public Class MenuUtama
         KeyPreview = True
 
         Dim logo As Image = Theme.LoadImage("LogoAppPerpus.png")
-        If logo IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logo, Bitmap).GetHicon())
+        Dim appIco As Icon = Theme.LoadAppIcon()
+        If appIco IsNot Nothing Then Icon = appIco
 
         BuildSidebar(logo)
         BuildLayout()
@@ -141,9 +141,7 @@ Public Class MenuUtama
         Dim headerWrap As New Panel With {.Dock = DockStyle.Top, .Height = 78, .BackColor = Theme.PageBack, .Padding = New Padding(22, 12, 22, 4)}
         headerCard = New DoubleBufferedCard() With {.Dock = DockStyle.Fill}
 
-        btnToggle.FlatAppearance.BorderSize = 0
         btnToggle.Location = New Point(16, 12)
-        Theme.ApplyRounded(btnToggle, 10)
         tip.SetToolTip(btnToggle, "Lipat / buka sidebar (Ctrl+B)")
         AddHandler btnToggle.Click, Sub(s, e) ToggleSidebar()
         headerCard.Controls.Add(btnToggle)

@@ -192,25 +192,12 @@ Public Module Theme
     End Sub
 
     Public Function MakeButton(text As String, back As Color, Optional width As Integer = 114) As Button
-        Dim b As New Button With {
+        Dim b As New RoundedButton(back, Color.White, 10) With {
             .Text = text,
-            .BackColor = back,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
             .Font = SemiBold(8.75F),
             .Size = New Size(width, 38),
-            .Cursor = Cursors.Hand,
-            .UseVisualStyleBackColor = False,
             .Margin = New Padding(0, 0, 8, 0)
         }
-        b.FlatAppearance.BorderSize = 0
-        b.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(back, 0.08F)
-        b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(back, 0.16F)
-        AddHandler b.EnabledChanged,
-            Sub(s, e)
-                b.BackColor = If(b.Enabled, back, Color.FromArgb(196, 204, 220))
-            End Sub
-        ApplyRounded(b, 10)
         Return b
     End Function
 
@@ -313,6 +300,17 @@ Public Module Theme
         Return p
     End Function
 
+    Public Function LoadAppIcon() As Icon
+        Try
+            Dim icoPath As String = System.IO.Path.Combine(AppContext.BaseDirectory, "Resources", "AppIcon.ico")
+            If File.Exists(icoPath) Then Return New Icon(icoPath)
+            Dim logo As Image = LoadImage("LogoAppPerpus.png")
+            If logo IsNot Nothing Then Return Icon.FromHandle(DirectCast(logo, Bitmap).GetHicon())
+        Catch
+        End Try
+        Return Nothing
+    End Function
+
     Public Function LoadImage(fileName As String) As Image
         Try
             Dim path As String = System.IO.Path.Combine(AppContext.BaseDirectory, "Resources", fileName)
@@ -351,3 +349,102 @@ Public Module Theme
     End Function
 
 End Module
+
+''' <summary>
+''' Tombol 100% anti-aliased (GDI+ penuh tanpa Control.Region clipping),
+''' sehingga sudut dan teks tetap tajam tanpa pecah-pecah di ukuran mini, normal, maupun maximize.
+''' </summary>
+Public Class RoundedButton
+    Inherits Button
+
+    Private baseBack As Color
+    Private ReadOnly radius As Integer
+    Private isHover As Boolean = False
+    Private isDown As Boolean = False
+
+    Public Sub New(fill As Color, fore As Color, Optional cornerRadius As Integer = 10)
+        baseBack = fill
+        radius = cornerRadius
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        FlatStyle = FlatStyle.Flat
+        FlatAppearance.BorderSize = 0
+        UseVisualStyleBackColor = False
+        BackColor = fill
+        ForeColor = fore
+        Cursor = Cursors.Hand
+    End Sub
+
+    Private Function OuterBackColor() As Color
+        Dim p As Control = Parent
+        While p IsNot Nothing
+            If p.BackColor <> Color.Transparent AndAlso p.BackColor.A = 255 Then
+                Return p.BackColor
+            End If
+            p = p.Parent
+        End While
+        Return Theme.PageBack
+    End Function
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        isDown = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseDown(mevent As MouseEventArgs)
+        If mevent.Button = MouseButtons.Left Then
+            isDown = True
+            Invalidate()
+        End If
+        MyBase.OnMouseDown(mevent)
+    End Sub
+
+    Protected Overrides Sub OnMouseUp(mevent As MouseEventArgs)
+        isDown = False
+        Invalidate()
+        MyBase.OnMouseUp(mevent)
+    End Sub
+
+    Protected Overrides Sub OnEnabledChanged(e As EventArgs)
+        Invalidate()
+        MyBase.OnEnabledChanged(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(pevent As PaintEventArgs)
+        Dim g As Graphics = pevent.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+
+        g.Clear(OuterBackColor())
+
+        Dim fill As Color
+        If Not Enabled Then
+            fill = Color.FromArgb(198, 206, 222)
+        ElseIf isDown Then
+            fill = ControlPaint.Dark(baseBack, 0.14F)
+        ElseIf isHover Then
+            fill = ControlPaint.Dark(baseBack, 0.07F)
+        Else
+            fill = baseBack
+        End If
+
+        Dim rect As New RectangleF(0.5F, 0.5F, Width - 1.5F, Height - 1.5F)
+        Using p As GraphicsPath = DrawUtil.RoundRect(rect, CSng(radius)),
+              brFill As New SolidBrush(fill),
+              brTxt As New SolidBrush(If(Enabled, ForeColor, Color.FromArgb(245, 247, 252))),
+              sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
+            g.FillPath(brFill, p)
+            g.DrawString(Text, Font, brTxt, rect, sf)
+        End Using
+    End Sub
+
+End Class

@@ -5,7 +5,7 @@ Public Module Program
     <STAThread>
     Public Sub Main()
         Application.EnableVisualStyles()
-        Application.SetHighDpiMode(HighDpiMode.SystemAware)
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2)
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
         AddHandler Application.ThreadException,
             Sub(sender As Object, e As System.Threading.ThreadExceptionEventArgs)

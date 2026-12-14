@@ -32,7 +32,8 @@ Public Class FormLogin
 
         logoImg = Theme.LoadImage("LogoAppPerpus.png")
         vectorImg = Theme.LoadImage("BackgroundImage.png")
-        If logoImg IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logoImg, Bitmap).GetHicon())
+        Dim appIco As Icon = Theme.LoadAppIcon()
+        If appIco IsNot Nothing Then Icon = appIco
 
         Dim fx As Integer = 64
 
