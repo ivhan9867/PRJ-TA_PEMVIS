@@ -1,3 +1,4 @@
+Imports System.Diagnostics
 Imports System.Drawing.Drawing2D
 Imports System.Drawing.Text
 Imports System.Globalization
@@ -9,12 +10,6 @@ Public Class MenuUtama
     Public Property LogoutRequested As Boolean = False
 
     Private ReadOnly content As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.PageBack}
-    Private ReadOnly menuFlow As New FlowLayoutPanel With {
-        .Dock = DockStyle.Fill, .FlowDirection = FlowDirection.TopDown,
-        .WrapContents = False, .AutoScroll = True, .BackColor = Theme.SidebarBack,
-        .Padding = New Padding(0, 2, 0, 6)}
-    Private ReadOnly items As New List(Of SideItem)()
-    Private ReadOnly titles As New List(Of Label)()
     Private ReadOnly tip As New ToolTip()
     Private ReadOnly lblWelcome As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = Theme.UiFont(11.25F, FontStyle.Bold)}
     Private ReadOnly lblDate As New Label With {.AutoSize = False, .Height = 18, .ForeColor = Theme.TextMuted, .Font = Theme.UiFont(8.0F), .AutoEllipsis = True}
@@ -25,24 +20,30 @@ Public Class MenuUtama
     Private ReadOnly btnBell As New Button With {
         .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.TextDark,
         .Font = Theme.SemiBold(8.5F), .AutoSize = True, .MinimumSize = New Size(0, 38), .Cursor = Cursors.Hand,
-        .Padding = New Padding(8, 0, 8, 0)}
+        .Padding = New Padding(10, 0, 10, 0)}
     Private ReadOnly btnProfile As New Button With {
         .FlatStyle = FlatStyle.Flat, .BackColor = Theme.SidebarBack, .ForeColor = Color.White,
         .Font = Theme.SemiBold(8.5F), .AutoSize = True, .MinimumSize = New Size(0, 38), .Cursor = Cursors.Hand,
-        .Padding = New Padding(10, 0, 10, 0)}
+        .Padding = New Padding(12, 0, 12, 0)}
     Private ReadOnly profileMenu As New ContextMenuStrip()
     Private ReadOnly clock As New System.Windows.Forms.Timer With {.Interval = 1000}
-    Private ReadOnly sideAnim As New System.Windows.Forms.Timer With {.Interval = 15}
 
-    Private Const SidebarExpanded As Integer = 236
-    Private Const SidebarCollapsed As Integer = 68
+    ' Animasi collapse sidebar berbasis waktu (cubic ease-out, super halus!)
+    Private ReadOnly sideAnim As New System.Windows.Forms.Timer With {.Interval = 15}
+    Private ReadOnly sideWatch As New Stopwatch()
+    Private Const SidebarExpanded As Integer = 242
+    Private Const SidebarCollapsed As Integer = 72
+    Private Const SideAnimDurationMs As Double = 210.0
     Private sidebarCompact As Boolean = False
-    Private targetSidebarW As Integer = SidebarExpanded
+    Private animStartW As Integer = SidebarExpanded
+    Private animTargetW As Integer = SidebarExpanded
     Private currentKey As String = "dashboard"
 
     Private sidebar As Panel
+    Private sideMenu As AnimatedSidebarMenu
     Private headerCard As DoubleBufferedCard
     Private lblBrand As Label
+    Private lblBrandSub As Label
     Private quickCard As QuickActionCard
 
     Public Sub New()
@@ -77,28 +78,67 @@ Public Class MenuUtama
     Private Sub BuildSidebar(logo As Image)
         sidebar = New Panel With {.Dock = DockStyle.Left, .Width = SidebarExpanded, .BackColor = Theme.SidebarBack}
 
-        Dim top As New Panel With {.Dock = DockStyle.Top, .Height = 68, .BackColor = Theme.SidebarBack}
-        Dim pic As New PictureBox With {.Image = logo, .SizeMode = PictureBoxSizeMode.Zoom, .Size = New Size(34, 34), .Location = New Point(17, 17), .BackColor = Color.Transparent}
+        ' Header branding sidebar dengan aksen ornamen lembut
+        Dim top As New Panel With {.Dock = DockStyle.Top, .Height = 76, .BackColor = Theme.SidebarBack}
+        AddHandler top.Paint,
+            Sub(s, e)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                Using br As New LinearGradientBrush(top.ClientRectangle, Color.FromArgb(18, 56, 134), Theme.SidebarBack, 90.0F)
+                    g.FillRectangle(br, top.ClientRectangle)
+                End Using
+                Using orb As New SolidBrush(Color.FromArgb(18, 255, 255, 255))
+                    g.FillEllipse(orb, top.Width - 54, -26, 86, 86)
+                End Using
+                Using pen As New Pen(Color.FromArgb(30, 255, 255, 255), 1.0F)
+                    g.DrawLine(pen, 18, top.Height - 1, top.Width - 18, top.Height - 1)
+                End Using
+            End Sub
+
+        Dim pic As New PictureBox With {.Image = logo, .SizeMode = PictureBoxSizeMode.Zoom, .Size = New Size(36, 36), .Location = New Point(18, 20), .BackColor = Color.Transparent}
         lblBrand = New Label With {
             .Text = "APP PERPUS", .ForeColor = Color.White,
             .Font = Theme.UiFont(12.0F, FontStyle.Bold),
-            .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft, .Location = New Point(58, 12), .Size = New Size(170, 44)}
-        top.Controls.Add(pic)
-        top.Controls.Add(lblBrand)
+            .AutoSize = False, .TextAlign = ContentAlignment.BottomLeft, .Location = New Point(62, 14), .Size = New Size(170, 24),
+            .BackColor = Color.Transparent}
+        lblBrandSub = New Label With {
+            .Text = "Smart Library System", .ForeColor = Color.FromArgb(165, 195, 245),
+            .Font = Theme.UiFont(7.25F),
+            .AutoSize = False, .TextAlign = ContentAlignment.TopLeft, .Location = New Point(63, 39), .Size = New Size(170, 18),
+            .BackColor = Color.Transparent}
+        top.Controls.AddRange(New Control() {pic, lblBrand, lblBrandSub})
 
-        ' Kartu aksi cepat putih membulat di kiri bawah (persis referensi)
+        ' Kartu aksi cepat putih membulat di kiri bawah
         Dim footWrap As New Panel With {.Dock = DockStyle.Bottom, .Height = 104, .BackColor = Theme.SidebarBack, .Padding = New Padding(14, 6, 14, 14)}
+        AddHandler footWrap.Paint,
+            Sub(s, e)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                Using br As New LinearGradientBrush(footWrap.ClientRectangle, Theme.SidebarBack, Color.FromArgb(7, 29, 78), 90.0F)
+                    g.FillRectangle(br, footWrap.ClientRectangle)
+                End Using
+                Using orb As New SolidBrush(Color.FromArgb(18, Theme.Coral))
+                    g.FillEllipse(orb, -28, 36, 90, 90)
+                End Using
+            End Sub
         quickCard = New QuickActionCard("Peminjaman Baru", "Transaksi cepat")
         AddHandler quickCard.Click, Sub(s, e) Navigate("peminjaman_baru")
         tip.SetToolTip(quickCard, "Buka form Peminjaman Baru")
         footWrap.Controls.Add(quickCard)
 
-        menuFlow.AutoScroll = False
-        menuFlow.HorizontalScroll.Enabled = False
-        menuFlow.HorizontalScroll.Visible = False
-        menuFlow.HorizontalScroll.Maximum = 0
-        menuFlow.AutoScroll = True
-        sidebar.Controls.Add(menuFlow)
+        ' Menu sidebar 100% custom-drawn: tanpa scrollbar, ornamen halus, sliding active cutout 60fps!
+        sideMenu = New AnimatedSidebarMenu() With {.Dock = DockStyle.Fill}
+        AddHandler sideMenu.ItemSelected, Sub(key As String) Navigate(key)
+        AddHandler sideMenu.HoverTextChanged,
+            Sub(txt As String)
+                If sidebarCompact AndAlso txt <> "" Then
+                    tip.SetToolTip(sideMenu, txt)
+                Else
+                    tip.SetToolTip(sideMenu, "")
+                End If
+            End Sub
+
+        sidebar.Controls.Add(sideMenu)
         sidebar.Controls.Add(top)
         sidebar.Controls.Add(footWrap)
     End Sub
@@ -136,7 +176,7 @@ Public Class MenuUtama
         headerCard.Controls.Add(btnBell)
 
         btnProfile.FlatAppearance.BorderSize = 0
-        btnProfile.Text = Session.NamaUser & " (" & Session.Level & ")"
+        btnProfile.Text = ChrW(&HE77B) & "  " & Session.NamaUser & " (" & Session.Level & ")"
         btnProfile.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         Theme.ApplyRounded(btnProfile, 10)
         headerCard.Controls.Add(btnProfile)
@@ -177,7 +217,7 @@ Public Class MenuUtama
             btnBell.BackColor = Color.FromArgb(254, 236, 236)
             btnBell.ForeColor = Theme.Coral
         Else
-            btnBell.Text = ChrW(&HEA8F) & "  Aman"
+            btnBell.Text = ChrW(&HEA8F) & "  Semua Aman"
             btnBell.BackColor = Color.FromArgb(240, 245, 255)
             btnBell.ForeColor = Theme.SidebarBack
         End If
@@ -187,79 +227,65 @@ Public Class MenuUtama
 
     Private Sub ToggleSidebar()
         sidebarCompact = Not sidebarCompact
-        targetSidebarW = If(sidebarCompact, SidebarCollapsed, SidebarExpanded)
+        animStartW = sidebar.Width
+        animTargetW = If(sidebarCompact, SidebarCollapsed, SidebarExpanded)
         lblBrand.Visible = Not sidebarCompact
+        lblBrandSub.Visible = Not sidebarCompact
         quickCard.SetCompact(sidebarCompact)
-        For Each lbl As Label In titles
-            lbl.Visible = Not sidebarCompact
-        Next
+        sideMenu.SetCompact(sidebarCompact)
+        content.SuspendLayout()
+        sideWatch.Restart()
         sideAnim.Start()
     End Sub
 
     Private Sub OnSidebarAnimTick(sender As Object, e As EventArgs)
-        Dim diff As Integer = targetSidebarW - sidebar.Width
-        If Math.Abs(diff) <= 6 Then
-            sidebar.Width = targetSidebarW
-            sideAnim.Stop()
-        Else
-            sidebar.Width += CInt(Math.Sign(diff) * Math.Max(6, Math.Abs(diff) * 0.35))
+        Dim t As Single = CSng(Math.Min(1.0, sideWatch.Elapsed.TotalMilliseconds / SideAnimDurationMs))
+        Dim eased As Single = DrawUtil.EaseOut(t)
+        Dim newW As Integer = CInt(Math.Round(animStartW + (animTargetW - animStartW) * eased))
+        If sidebar.Width <> newW Then
+            sidebar.Width = newW
+            sideMenu.Invalidate()
         End If
-        For Each it As SideItem In items
-            it.SetCompact(sidebar.Width < 130, sidebar.Width)
-        Next
+        If t >= 1.0F Then
+            sidebar.Width = animTargetW
+            sideAnim.Stop()
+            sideWatch.Stop()
+            content.ResumeLayout(True)
+            content.Invalidate(True)
+            headerCard.Invalidate()
+        End If
     End Sub
 
     Private Sub BuildMenuItems()
-        AddItem("dashboard", ChrW(&HE80F), "Dashboard")
+        sideMenu.AddItem("dashboard", ChrW(&HE80F), "Dashboard")
         If Session.IsAdmin Then
-            AddTitle("Master")
-            AddItem("anggota", ChrW(&HE716), "Anggota")
-            AddItem("kategori", ChrW(&HE8EC), "Kategori")
-            AddItem("penerbit", ChrW(&HE8F1), "Penerbit")
-            AddItem("buku", ChrW(&HE82D), "Buku")
-            AddItem("petugas", ChrW(&HE77B), "Petugas")
+            sideMenu.AddTitle("Master")
+            sideMenu.AddItem("anggota", ChrW(&HE716), "Anggota")
+            sideMenu.AddItem("kategori", ChrW(&HE8EC), "Kategori")
+            sideMenu.AddItem("penerbit", ChrW(&HE731), "Penerbit")
+            sideMenu.AddItem("buku", ChrW(&HE82D), "Buku")
+            sideMenu.AddItem("petugas", ChrW(&HE77B), "Petugas")
         End If
-        AddTitle("Transaksi")
-        AddItem("peminjaman", ChrW(&HE896), "Peminjaman")
-        AddItem("pengembalian", ChrW(&HE898), "Pengembalian")
-        AddTitle("Laporan")
-        AddItem("lap_peminjaman", ChrW(&HE9F9), "Peminjaman")
-        AddItem("lap_anggota", ChrW(&HE9F9), "Anggota")
-        AddItem("lap_buku", ChrW(&HE9F9), "Buku")
-        AddItem("lap_terlambat", ChrW(&HE7BA), "Keterlambatan")
-        AddItem("lap_denda", ChrW(&HE9F9), "Denda Anggota")
+        sideMenu.AddTitle("Transaksi")
+        sideMenu.AddItem("peminjaman", ChrW(&HE736), "Peminjaman")
+        sideMenu.AddItem("pengembalian", ChrW(&HE7A7), "Pengembalian")
+        sideMenu.AddTitle("Laporan")
+        sideMenu.AddItem("lap_peminjaman", ChrW(&HE9F9), "Peminjaman")
+        sideMenu.AddItem("lap_anggota", ChrW(&HE716), "Anggota")
+        sideMenu.AddItem("lap_buku", ChrW(&HE82D), "Buku")
+        sideMenu.AddItem("lap_terlambat", ChrW(&HE823), "Keterlambatan")
+        sideMenu.AddItem("lap_denda", ChrW(&HE8C7), "Denda Anggota")
         If Session.IsAdmin Then
-            AddItem("lap_log", ChrW(&HE81C), "Log Aktivitas")
-            AddTitle("Sistem")
-            AddItem("pengaturan", ChrW(&HE713), "Pengaturan")
+            sideMenu.AddItem("lap_log", ChrW(&HE81C), "Log Aktivitas")
+            sideMenu.AddTitle("Sistem")
+            sideMenu.AddItem("pengaturan", ChrW(&HE713), "Pengaturan")
         End If
-    End Sub
-
-    Private Sub AddTitle(text As String)
-        Dim lbl As New Label With {
-            .Text = text.ToUpper(), .ForeColor = Color.FromArgb(135, 165, 225),
-            .Font = Theme.SemiBold(7.5F),
-            .AutoSize = False, .Size = New Size(SidebarExpanded, 22),
-            .TextAlign = ContentAlignment.BottomLeft, .Padding = New Padding(22, 0, 0, 2),
-            .Margin = New Padding(0, 4, 0, 0)}
-        titles.Add(lbl)
-        menuFlow.Controls.Add(lbl)
-    End Sub
-
-    Private Sub AddItem(key As String, glyph As String, text As String)
-        Dim it As New SideItem(key, glyph, text, SidebarExpanded)
-        tip.SetToolTip(it, text)
-        AddHandler it.Click, Sub(s, e) Navigate(key)
-        items.Add(it)
-        menuFlow.Controls.Add(it)
     End Sub
 
     Private Sub Navigate(key As String)
         Dim baseKey As String = key.Replace("_baru", "")
         currentKey = baseKey
-        For Each it As SideItem In items
-            it.Selected = (it.Key = baseKey)
-        Next
+        sideMenu.SetSelected(baseKey)
 
         Dim ctl As Control
         Select Case baseKey
@@ -361,108 +387,330 @@ Public Class MenuUtama
 End Class
 
 ''' <summary>
-''' Item menu sidebar dengan efek CURVED WHITE CUTOUT saat aktif (persis referensi Dribbble).
+''' Menu sidebar 100% custom-rendered (tanpa scrollbar bawaan Windows!):
+''' - Sliding curved white cutout pill 60fps saat pindah menu
+''' - Smooth mouse-wheel scroll tanpa scrollbar terlihat
+''' - Ornamen geometris &amp; cahaya ambient lembut di latar Royal Navy
+''' - Smooth hover pill highlight
 ''' </summary>
-Friend Class SideItem
+Friend Class AnimatedSidebarMenu
     Inherits Control
 
-    Public ReadOnly Key As String
-    Private ReadOnly glyph As String
-    Private ReadOnly labelText As String
-    Private isSelected As Boolean = False
-    Private isHover As Boolean = False
+    Private Class NavEntry
+        Public IsTitle As Boolean
+        Public Key As String = ""
+        Public Glyph As String = ""
+        Public Text As String = ""
+        Public Y As Single = 0.0F
+        Public H As Single = 0.0F
+    End Class
+
+    Public Event ItemSelected(key As String)
+    Public Event HoverTextChanged(text As String)
+
+    Private ReadOnly entries As New List(Of NavEntry)()
+    Private selectedKey As String = ""
+    Private hoverIdx As Integer = -1
     Private isCompact As Boolean = False
 
-    Public Sub New(key As String, glyph As String, text As String, width As Integer)
-        Me.Key = key
-        Me.glyph = glyph
-        Me.labelText = text
+    ' Animasi 60fps: posisi pill aktif, posisi hover, scroll halus, dan fase ornamen ambient
+    Private pillY As Single = 6.0F
+    Private targetPillY As Single = 6.0F
+    Private pillInitialized As Boolean = False
+    Private scrollY As Single = 0.0F
+    Private targetScrollY As Single = 0.0F
+    Private totalContentH As Single = 0.0F
+    Private ambientPhase As Single = 0.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
+
+    Public Sub New()
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
-        Me.Size = New Size(width, 38)
-        Me.Margin = New Padding(0)
-        Me.Cursor = Cursors.Hand
+        BackColor = Theme.SidebarBack
+        Cursor = Cursors.Default
+        AddHandler animTimer.Tick, AddressOf OnAnimTick
+        animTimer.Start()
     End Sub
 
-    Public Sub SetCompact(compact As Boolean, width As Integer)
+    Public Sub AddTitle(text As String)
+        entries.Add(New NavEntry With {.IsTitle = True, .Text = text.ToUpper()})
+        RecalcLayout()
+    End Sub
+
+    Public Sub AddItem(key As String, glyph As String, text As String)
+        entries.Add(New NavEntry With {.IsTitle = False, .Key = key, .Glyph = glyph, .Text = text})
+        RecalcLayout()
+    End Sub
+
+    Public Sub SetCompact(compact As Boolean)
         isCompact = compact
-        Me.Width = width
+        RecalcLayout()
+        SyncTargetPill(True)
         Invalidate()
     End Sub
 
-    Protected Overrides Sub OnMouseEnter(e As EventArgs)
-        isHover = True
+    Public Sub SetSelected(key As String)
+        selectedKey = key
+        SyncTargetPill(False)
         Invalidate()
-        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Private Sub RecalcLayout()
+        Dim y As Single = 8.0F
+        For Each e As NavEntry In entries
+            If e.IsTitle Then
+                e.Y = y
+                e.H = If(isCompact, 8.0F, 24.0F)
+                y += e.H
+            Else
+                e.Y = y
+                e.H = 38.0F
+                y += e.H
+            End If
+        Next
+        totalContentH = y + 10.0F
+        ClampScroll()
+    End Sub
+
+    Private Sub ClampScroll()
+        Dim maxScroll As Single = Math.Max(0.0F, totalContentH - Height)
+        If targetScrollY < 0.0F Then targetScrollY = 0.0F
+        If targetScrollY > maxScroll Then targetScrollY = maxScroll
+    End Sub
+
+    Private Sub SyncTargetPill(instant As Boolean)
+        For Each e As NavEntry In entries
+            If Not e.IsTitle AndAlso e.Key = selectedKey Then
+                targetPillY = e.Y
+                If instant OrElse Not pillInitialized Then
+                    pillY = targetPillY
+                    pillInitialized = True
+                End If
+                ' Auto-scroll halus agar item aktif selalu terlihat
+                If e.Y - targetScrollY < 6.0F Then
+                    targetScrollY = Math.Max(0.0F, e.Y - 12.0F)
+                ElseIf e.Y + e.H - targetScrollY > Height - 6.0F Then
+                    targetScrollY = e.Y + e.H - Height + 16.0F
+                End If
+                ClampScroll()
+                Exit For
+            End If
+        Next
+    End Sub
+
+    Private Sub OnAnimTick(sender As Object, e As EventArgs)
+        Dim dirty As Boolean = False
+        ambientPhase += 0.022F
+        If ambientPhase > Math.PI * 2.0 Then ambientPhase -= CSng(Math.PI * 2.0)
+
+        ' Sliding curved active cutout pill (60fps smooth exponential ease)
+        Dim dy As Single = targetPillY - pillY
+        If Math.Abs(dy) > 0.35F Then
+            pillY += dy * 0.24F
+            dirty = True
+        ElseIf pillY <> targetPillY Then
+            pillY = targetPillY
+            dirty = True
+        End If
+
+        ' Smooth wheel scroll tanpa scrollbar
+        Dim ds As Single = targetScrollY - scrollY
+        If Math.Abs(ds) > 0.35F Then
+            scrollY += ds * 0.24F
+            dirty = True
+        ElseIf scrollY <> targetScrollY Then
+            scrollY = targetScrollY
+            dirty = True
+        End If
+
+        ' Ambient drift ornamen ringan (setiap 3 frame ~20fps cukup biar hemat CPU tapi tetap hidup)
+        If dirty OrElse (CInt(ambientPhase * 100) Mod 3 = 0) Then
+            Invalidate()
+        End If
+    End Sub
+
+    Protected Overrides Sub OnResize(e As EventArgs)
+        ClampScroll()
+        MyBase.OnResize(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+        targetScrollY -= CSng(e.Delta) * 0.45F
+        ClampScroll()
+        MyBase.OnMouseWheel(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        Dim my As Single = e.Y + scrollY
+        Dim found As Integer = -1
+        For i As Integer = 0 To entries.Count - 1
+            Dim item As NavEntry = entries(i)
+            If Not item.IsTitle AndAlso my >= item.Y AndAlso my < item.Y + item.H Then
+                found = i
+                Exit For
+            End If
+        Next
+        If found <> hoverIdx Then
+            hoverIdx = found
+            Cursor = If(found >= 0, Cursors.Hand, Cursors.Default)
+            RaiseEvent HoverTextChanged(If(found >= 0, entries(found).Text, ""))
+            Invalidate()
+        End If
+        MyBase.OnMouseMove(e)
     End Sub
 
     Protected Overrides Sub OnMouseLeave(e As EventArgs)
-        isHover = False
-        Invalidate()
+        If hoverIdx <> -1 Then
+            hoverIdx = -1
+            Cursor = Cursors.Default
+            RaiseEvent HoverTextChanged("")
+            Invalidate()
+        End If
         MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseClick(e As MouseEventArgs)
+        If e.Button = MouseButtons.Left AndAlso hoverIdx >= 0 AndAlso hoverIdx < entries.Count Then
+            Dim item As NavEntry = entries(hoverIdx)
+            If Not item.IsTitle Then
+                RaiseEvent ItemSelected(item.Key)
+            End If
+        End If
+        MyBase.OnMouseClick(e)
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
         g.SmoothingMode = SmoothingMode.AntiAlias
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
-        g.Clear(Theme.SidebarBack)
 
+        ' ---- 1. Latar Royal Navy dengan ornamen geometris halus + animasi ambient lembut ----
+        Using bg As New LinearGradientBrush(ClientRectangle, Theme.SidebarBack, Color.FromArgb(8, 32, 86), 90.0F)
+            g.FillRectangle(bg, ClientRectangle)
+        End Using
+
+        Dim driftY As Single = CSng(Math.Sin(ambientPhase)) * 8.0F
+        Dim driftX As Single = CSng(Math.Cos(ambientPhase)) * 5.0F
+
+        ' Ornamen lengkung konsentris lembut di sisi kiri tengah
+        Using penArc1 As New Pen(Color.FromArgb(16, 255, 255, 255), 1.5F),
+              penArc2 As New Pen(Color.FromArgb(11, 255, 255, 255), 1.0F)
+            g.DrawEllipse(penArc1, -95.0F + driftX, Height * 0.28F + driftY, 190.0F, 190.0F)
+            g.DrawEllipse(penArc2, -120.0F + driftX, Height * 0.24F + driftY, 240.0F, 240.0F)
+        End Using
+
+        ' Ornamen orb glow halus + aksen Coral tipis
+        Using brOrb1 As New SolidBrush(Color.FromArgb(12, 96, 165, 250)),
+              brOrb2 As New SolidBrush(Color.FromArgb(14, Theme.Coral))
+            g.FillEllipse(brOrb1, Width - 78.0F - driftX, Height * 0.62F - driftY, 120.0F, 120.0F)
+            g.FillEllipse(brOrb2, -32.0F + driftX, Height * 0.82F + driftY, 74.0F, 74.0F)
+        End Using
+
+        ' Pola titik dekoratif halus (dot grid) di pojok kanan atas area menu
+        If Not isCompact Then
+            Using brDot As New SolidBrush(Color.FromArgb(20, 255, 255, 255))
+                For gx As Integer = 0 To 3
+                    For gy As Integer = 0 To 2
+                        g.FillEllipse(brDot, Width - 48.0F + gx * 10.0F, 14.0F + gy * 10.0F, 2.5F, 2.5F)
+                    Next
+                Next
+            End Using
+        End If
+
+        ' ---- 2. Sliding Curved White Cutout Pill (60fps!) ----
         Dim padY As Single = 3.0F
-        Dim pillH As Single = Height - padY * 2.0F
+        Dim itemH As Single = 38.0F
+        Dim pillH As Single = itemH - padY * 2.0F
         Dim pillX As Single = If(isCompact, 10.0F, 14.0F)
 
-        If isSelected Then
+        If pillInitialized Then
+            Dim drawY As Single = pillY - scrollY
             Dim r As Single = pillH / 2.0F
             Using p As New GraphicsPath()
-                p.AddArc(pillX, padY, r * 2.0F, pillH, 90.0F, 180.0F)
-                p.AddLine(pillX + r, padY, Width, padY)
-                p.AddLine(Width, padY, Width, padY + pillH)
-                p.AddLine(Width, padY + pillH, pillX + r, padY + pillH)
+                p.AddArc(pillX, drawY + padY, r * 2.0F, pillH, 90.0F, 180.0F)
+                p.AddLine(pillX + r, drawY + padY, Width, drawY + padY)
+                p.AddLine(Width, drawY + padY, Width, drawY + padY + pillH)
+                p.AddLine(Width, drawY + padY + pillH, pillX + r, drawY + padY + pillH)
                 p.CloseFigure()
                 Using br As New SolidBrush(Theme.PageBack)
                     g.FillPath(br, p)
                 End Using
             End Using
-            ' Kurva cekung atas & bawah di ujung kanan
+            ' Kurva cekung atas & bawah di ujung kanan (anti-aliased halus!)
             Dim cr As Single = 6.0F
             Using brBg As New SolidBrush(Theme.PageBack), brNav As New SolidBrush(Theme.SidebarBack)
-                g.FillRectangle(brBg, Width - cr, 0.0F, cr, padY)
-                g.FillRectangle(brBg, Width - cr, Height - padY, cr, padY)
-                g.FillEllipse(brNav, Width - cr * 2.0F, -padY, cr * 2.0F, padY * 2.0F)
-                g.FillEllipse(brNav, Width - cr * 2.0F, Height - padY, cr * 2.0F, padY * 2.0F)
+                g.FillRectangle(brBg, Width - cr, drawY, cr, padY)
+                g.FillRectangle(brBg, Width - cr, drawY + itemH - padY, cr, padY)
+                g.FillEllipse(brNav, Width - cr * 2.0F, drawY - padY, cr * 2.0F, padY * 2.0F)
+                g.FillEllipse(brNav, Width - cr * 2.0F, drawY + itemH - padY, cr * 2.0F, padY * 2.0F)
             End Using
-        ElseIf isHover Then
-            Using hp As GraphicsPath = Theme.RoundPath(New Rectangle(CInt(pillX), CInt(padY), Width - CInt(pillX) - 12, CInt(pillH)), 11),
-                  brH As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
-                g.FillPath(brH, hp)
-            End Using
+            ' Titik aksen Coral Red kecil di dalam pill aktif!
+            If Not isCompact Then
+                Using brDot As New SolidBrush(Theme.Coral)
+                    g.FillEllipse(brDot, Width - 18.0F, drawY + itemH / 2.0F - 3.0F, 6.0F, 6.0F)
+                End Using
+            End If
         End If
 
-        Dim fg As Color = If(isSelected, Theme.SidebarBack, Color.White)
-        Using brFg As New SolidBrush(fg),
-              fTxt As Font = If(isSelected, Theme.SemiBold(9.0F), Theme.UiFont(9.0F)),
+        ' ---- 3. Render seluruh judul grup & item menu ----
+        Using fSec As Font = Theme.SemiBold(7.25F),
+              fNorm As Font = Theme.UiFont(9.0F),
+              fBold As Font = Theme.SemiBold(9.0F),
+              brSec As New SolidBrush(Color.FromArgb(140, 174, 232)),
+              brW As New SolidBrush(Color.White),
+              brNavTxt As New SolidBrush(Theme.SidebarBack),
+              brHover As New SolidBrush(Color.FromArgb(24, 255, 255, 255)),
+              penSep As New Pen(Color.FromArgb(24, 255, 255, 255), 1.0F),
               sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
               sfL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
-            If isCompact Then
-                g.DrawString(glyph, Theme.IconFont, brFg, New RectangleF(pillX, padY, Width - pillX - 6.0F, pillH), sfC)
-            Else
-                g.DrawString(glyph, Theme.IconFont, brFg, New RectangleF(pillX + 10.0F, padY, 26.0F, pillH), sfC)
-                g.DrawString(labelText, fTxt, brFg, New RectangleF(pillX + 42.0F, padY, Width - pillX - 48.0F, pillH), sfL)
-            End If
+
+            For i As Integer = 0 To entries.Count - 1
+                Dim item As NavEntry = entries(i)
+                Dim iy As Single = item.Y - scrollY
+                If iy + item.H < -10.0F OrElse iy > Height + 10.0F Then Continue For
+
+                If item.IsTitle Then
+                    If isCompact Then
+                        g.DrawLine(penSep, 18.0F, iy + item.H / 2.0F, Width - 18.0F, iy + item.H / 2.0F)
+                    Else
+                        g.DrawString(item.Text, fSec, brSec, 22.0F, iy + 8.0F)
+                    End If
+                Else
+                    Dim isSel As Boolean = (item.Key = selectedKey)
+                    Dim pillOverlap As Boolean = Math.Abs((item.Y) - pillY) < 12.0F
+                    If Not isSel AndAlso i = hoverIdx Then
+                        Using hp As GraphicsPath = DrawUtil.RoundRect(New RectangleF(pillX, iy + padY, Width - pillX - 12.0F, pillH), 11.0F)
+                            g.FillPath(brHover, hp)
+                        End Using
+                    End If
+
+                    Dim brFg As Brush = If(isSel AndAlso pillOverlap, brNavTxt, brW)
+                    Dim fUse As Font = If(isSel, fBold, fNorm)
+                    If isCompact Then
+                        g.DrawString(item.Glyph, Theme.IconFont, brFg, New RectangleF(pillX, iy + padY, Width - pillX - 6.0F, pillH), sfC)
+                    Else
+                        g.DrawString(item.Glyph, Theme.IconFont, brFg, New RectangleF(pillX + 10.0F, iy + padY, 26.0F, pillH), sfC)
+                        g.DrawString(item.Text, fUse, brFg, New RectangleF(pillX + 42.0F, iy + padY, Width - pillX - 64.0F, pillH), sfL)
+                    End If
+                End If
+            Next
         End Using
+
+        ' Indikator fade lembut di bawah jika konten masih bisa di-scroll (tanpa scrollbar!)
+        If scrollY < totalContentH - Height - 4.0F Then
+            Using fadeBr As New LinearGradientBrush(New Rectangle(0, Height - 26, Width, 26), Color.Transparent, Color.FromArgb(200, 8, 32, 86), 90.0F)
+                g.FillRectangle(fadeBr, 0, Height - 26, Width, 26)
+            End Using
+        End If
     End Sub
 
-    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
-    Public Property Selected As Boolean
-        Get
-            Return isSelected
-        End Get
-        Set(value As Boolean)
-            isSelected = value
-            Invalidate()
-        End Set
-    End Property
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
+    End Sub
 
 End Class
 
@@ -505,7 +753,7 @@ Friend Class QuickActionCard
         Dim g As Graphics = e.Graphics
         g.SmoothingMode = SmoothingMode.AntiAlias
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
-        g.Clear(Theme.SidebarBack)
+        g.Clear(Color.FromArgb(8, 32, 86))
 
         Dim lift As Single = If(isHover, -2.0F, 0.0F)
         Using p As GraphicsPath = DrawUtil.RoundRect(New RectangleF(0.0F, 2.0F + lift, Width - 1.0F, Height - 4.0F), 15.0F),

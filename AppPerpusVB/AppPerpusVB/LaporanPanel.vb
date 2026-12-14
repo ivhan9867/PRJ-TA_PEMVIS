@@ -75,10 +75,10 @@ Public Class LaporanPanel
     Private ReadOnly dtpSampai As New DateTimePicker With {.Format = DateTimePickerFormat.Custom, .CustomFormat = "dd-MM-yyyy", .Width = 120, .Font = Theme.BaseFont}
     Private ReadOnly txtSearch As New TextBox With {.Width = 240, .PlaceholderText = "Pencarian", .Font = Theme.BaseFont}
     Private ReadOnly combos As New List(Of ComboBox)()
-    Private ReadOnly lblSummary As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = Theme.BoldFont, .Anchor = AnchorStyles.Left}
-    Private ReadOnly btnPrint As Button = Theme.MakeButton("PRATINJAU / CETAK", Theme.Teal, 190)
-    Private ReadOnly btnCsv As Button = Theme.MakeButton("EKSPOR CSV", Theme.Gray, 140)
-    Private ReadOnly btnKartu As Button = Theme.MakeButton("CETAK KARTU", Theme.Amber, 150)
+    Private ReadOnly lblSummary As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = Theme.SemiBold(8.75F), .Anchor = AnchorStyles.Left, .BackColor = Color.White}
+    Private ReadOnly btnPrint As Button = Theme.MakeButton("PRATINJAU / CETAK", Theme.SidebarBack, 185)
+    Private ReadOnly btnCsv As Button = Theme.MakeButton("EKSPOR CSV", Theme.Gray, 138)
+    Private ReadOnly btnKartu As Button = Theme.MakeButton("CETAK KARTU", Theme.Coral, 148)
 
     Private data As DataTable = Nothing
     Private ReadOnly rows As New List(Of Object())()
@@ -95,20 +95,22 @@ Public Class LaporanPanel
         BackColor = Theme.PageBack
         Font = Theme.BaseFont
 
-        Dim root As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .Padding = New Padding(24, 16, 24, 16)}
+        Dim root As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .Padding = New Padding(22, 12, 22, 16), .BackColor = Theme.PageBack}
         root.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
         root.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         root.RowStyles.Add(New RowStyle(SizeType.AutoSize))
         root.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
-        root.RowStyles.Add(New RowStyle(SizeType.Absolute, 62.0F))
+        root.RowStyles.Add(New RowStyle(SizeType.Absolute, 70.0F))
 
-        root.Controls.Add(New Label With {.Text = cfg.Title, .Font = Theme.TitleFont, .ForeColor = Theme.TextDark, .AutoSize = True, .Margin = New Padding(0, 0, 0, 12)}, 0, 0)
+        Dim hdrRow As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Margin = New Padding(0, 0, 0, 10), .BackColor = Theme.PageBack}
+        hdrRow.Controls.Add(New Label With {.Text = cfg.Title, .Font = Theme.TitleFont, .ForeColor = Theme.TextDark, .AutoSize = True, .Margin = New Padding(0)})
+        root.Controls.Add(hdrRow, 0, 0)
 
-        ' ---- filter ----
-        Dim card As New Panel With {
+        ' ---- filter (floating rounded card) ----
+        Dim card As New DoubleBufferedCard With {
             .Dock = DockStyle.Fill, .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            .BackColor = Color.White, .Padding = New Padding(14, 10, 14, 4), .Margin = New Padding(0, 0, 0, 12)}
-        Dim flow As New FlowLayoutPanel With {.Dock = DockStyle.Top, .AutoSize = True, .WrapContents = True}
+            .Padding = New Padding(18, 12, 18, 8), .Margin = New Padding(0, 0, 0, 12)}
+        Dim flow As New FlowLayoutPanel With {.Dock = DockStyle.Top, .AutoSize = True, .WrapContents = True, .BackColor = Color.White}
 
         If cfg.DateColumn <> "" Then
             Dim pnlDate As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Margin = New Padding(0, 0, 16, 8)}
@@ -157,17 +159,19 @@ Public Class LaporanPanel
         GridBadges.Attach(grid, "Status_Peminjaman")
         root.Controls.Add(Theme.WrapCard(grid, 6), 0, 2)
 
-        ' ---- bawah ----
-        Dim bottom As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .Padding = New Padding(0, 10, 0, 0)}
+        ' ---- bawah (floating summary & action bar) ----
+        Dim bottomCard As New DoubleBufferedCard With {.Dock = DockStyle.Fill, .Padding = New Padding(16, 10, 12, 10), .Margin = New Padding(0, 10, 0, 0)}
+        Dim bottom As New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .BackColor = Color.White}
         bottom.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
         bottom.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
-        Dim pnlBtn As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Anchor = AnchorStyles.Right}
+        Dim pnlBtn As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Anchor = AnchorStyles.Right, .BackColor = Color.White}
         If cfg.AllowCard Then pnlBtn.Controls.Add(btnKartu)
         pnlBtn.Controls.Add(btnCsv)
         pnlBtn.Controls.Add(btnPrint)
         bottom.Controls.Add(lblSummary, 0, 0)
         bottom.Controls.Add(pnlBtn, 1, 0)
-        root.Controls.Add(bottom, 0, 3)
+        bottomCard.Controls.Add(bottom)
+        root.Controls.Add(bottomCard, 0, 3)
 
         Controls.Add(root)
 
@@ -201,8 +205,8 @@ Public Class LaporanPanel
     End Sub
 
     Private Shared Function Field(labelText As String, ctl As Control) As Control
-        Dim p As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.TopDown, .WrapContents = False, .Margin = New Padding(0, 0, 18, 6)}
-        p.Controls.Add(New Label With {.Text = labelText, .AutoSize = True, .ForeColor = Theme.TextMuted, .Font = Theme.SemiBold(8.0F), .Margin = New Padding(0, 0, 0, 3)})
+        Dim p As New FlowLayoutPanel With {.AutoSize = True, .FlowDirection = FlowDirection.TopDown, .WrapContents = False, .Margin = New Padding(0, 0, 18, 6), .BackColor = Color.White}
+        p.Controls.Add(New Label With {.Text = labelText, .AutoSize = True, .ForeColor = Theme.TextMuted, .Font = Theme.SemiBold(8.0F), .Margin = New Padding(0, 0, 0, 3), .BackColor = Color.White})
         ctl.Margin = New Padding(0)
         p.Controls.Add(ctl)
         Return p

@@ -12,7 +12,7 @@ Public Class PanelDashboard
 
     Private ReadOnly cardAnggota As New StatCard("Total Anggota", ChrW(&HE716))
     Private ReadOnly cardBuku As New StatCard("Judul Buku", ChrW(&HE82D))
-    Private ReadOnly cardPinjam As New StatCard("Sedang Dipinjam", ChrW(&HE896))
+    Private ReadOnly cardPinjam As New StatCard("Sedang Dipinjam", ChrW(&HE736))
     Private ReadOnly cardTerlambat As New StatCard("Terlambat", ChrW(&HE7BA))
 
     Private ReadOnly todayStatus As New TodayStatusControl()

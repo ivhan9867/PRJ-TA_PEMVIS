@@ -227,27 +227,32 @@ Public Class ReportDoc
         g.DrawString(LaporanInfo.Alamat, fSub, brMuted, New RectangleF(tx, y + 49.0F * k, tw, 16.0F * k), sfCenter)
 
         y += lh + 8.0F
-        Using p As New Pen(teal, 3.0F)
+        Using p As New Pen(Theme.SidebarBack, 3.0F)
             g.DrawLine(p, m.Left, y, m.Right, y)
         End Using
-        Using p2 As New Pen(teal, 0.8F)
-            g.DrawLine(p2, m.Left, y + 4.0F, m.Right, y + 4.0F)
+        Using p2 As New Pen(Theme.Coral, 1.2F)
+            g.DrawLine(p2, m.Left, y + 4.5F, m.Right, y + 4.5F)
         End Using
-        y += 20.0F
+        y += 18.0F
 
-        g.DrawString(Title, fTitle, brDark, New RectangleF(m.Left, y, m.Width, 30.0F), sfCenter)
-        y += 32.0F
+        ' Banner judul laporan modern
+        Dim titleBand As New RectangleF(m.Left, y, m.Width, 34.0F)
+        Using brBand As New SolidBrush(Color.FromArgb(244, 246, 251))
+            g.FillRectangle(brBand, titleBand)
+        End Using
+        g.DrawString(Title, fTitle, brHead, titleBand, sfCenter)
+        y += 40.0F
         For Each s As String In Subtitle
             g.DrawString(s, fSub, brMuted, New RectangleF(m.Left, y, m.Width, 16.0F), sfCenter)
-            y += 15.0F
+            y += 16.0F
         Next
-        Return y + 12.0F
+        Return y + 10.0F
     End Function
 
     Private Function DrawMiniHeader(g As Graphics, m As Rectangle, y As Single) As Single
-        g.DrawString(Title & " (lanjutan)", fBold, brDark, New RectangleF(m.Left, y, m.Width, 20.0F), sfLeft)
+        g.DrawString(Title & " (lanjutan)", fBold, brHead, New RectangleF(m.Left, y, m.Width, 20.0F), sfLeft)
         y += 22.0F
-        Using p As New Pen(teal, 1.5F)
+        Using p As New Pen(Theme.SidebarBack, 1.5F)
             g.DrawLine(p, m.Left, y, m.Right, y)
         End Using
         Return y + 10.0F
@@ -327,15 +332,27 @@ Public Class ReportDoc
     End Sub
 
     Private Function EndBlockHeight() As Single
-        Return Summary.Count * 18.0F + 150.0F
+        Return If(Summary.Count > 0, Summary.Count * 19.0F + 26.0F, 0.0F) + 150.0F
     End Function
 
     Private Sub DrawEndBlock(g As Graphics, m As Rectangle, y As Single)
-        For Each s As String In Summary
-            g.DrawString(s, fBold, brDark, CSng(m.Left), y)
-            y += 18.0F
-        Next
-        y += 16.0F
+        If Summary.Count > 0 Then
+            Dim boxH As Single = Summary.Count * 19.0F + 16.0F
+            Using brBox As New SolidBrush(Color.FromArgb(244, 246, 251)),
+                  penBox As New Pen(Color.FromArgb(224, 231, 246), 1.0F)
+                g.FillRectangle(brBox, CSng(m.Left), y, CSng(m.Width), boxH)
+                g.DrawRectangle(penBox, CSng(m.Left), y, CSng(m.Width), boxH)
+                g.FillRectangle(brHead, CSng(m.Left), y, 4.0F, boxH)
+            End Using
+            Dim sy As Single = y + 8.0F
+            For Each s As String In Summary
+                g.DrawString(s, fBold, brDark, CSng(m.Left) + 14.0F, sy)
+                sy += 19.0F
+            Next
+            y += boxH + 18.0F
+        Else
+            y += 14.0F
+        End If
 
         Dim bw As Single = If(compact, 190.0F, 230.0F)
         Dim role As String = If(SignerRole <> "", SignerRole, LaporanInfo.Jabatan)
