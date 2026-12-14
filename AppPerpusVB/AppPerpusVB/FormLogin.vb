@@ -23,8 +23,8 @@ Public Class FormLogin
         Dim logo As Image = Theme.LoadImage("LogoAppPerpus.png")
         If logo IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logo, Bitmap).GetHicon())
 
-        ' ---- sisi kiri: panel gradient branding ----
-        Dim left As New Panel With {.Dock = DockStyle.Left, .Width = 380}
+        ' ---- sisi kiri: panel gradient branding + ilustrasi vektor ----
+        Dim left As New Panel With {.Dock = DockStyle.Left, .Width = 390}
         AddHandler left.Paint,
             Sub(s, e)
                 Dim g As Graphics = e.Graphics
@@ -32,35 +32,38 @@ Public Class FormLogin
                 Using br As New LinearGradientBrush(left.ClientRectangle, Theme.Teal, Theme.SidebarBack, 135.0F)
                     g.FillRectangle(br, left.ClientRectangle)
                 End Using
-                ' Ornamen lingkaran lembut
-                Using cBr As New SolidBrush(Color.FromArgb(22, 255, 255, 255))
-                    g.FillEllipse(cBr, -60, -60, 220, 220)
-                    g.FillEllipse(cBr, 210, 300, 240, 240)
+                ' Ornamen lingkaran lembut + glow belakang ilustrasi vektor
+                Using cBr As New SolidBrush(Color.FromArgb(20, 255, 255, 255)),
+                      glowBr As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
+                    g.FillEllipse(cBr, -60, -60, 210, 210)
+                    g.FillEllipse(cBr, 230, 320, 230, 230)
+                    g.FillEllipse(glowBr, 45, 118, 300, 235)
                 End Using
             End Sub
 
-        Dim pic As New PictureBox With {
-            .Image = logo, .SizeMode = PictureBoxSizeMode.Zoom,
-            .Size = New Size(88, 88), .Location = New Point(146, 86),
-            .BackColor = Color.Transparent}
         Dim lblApp As New Label With {
             .Text = "App Perpustakaan", .ForeColor = Color.White,
             .Font = New Font("Segoe UI", 18.0F, FontStyle.Bold),
-            .AutoSize = False, .Size = New Size(340, 38), .Location = New Point(20, 190),
+            .AutoSize = False, .Size = New Size(350, 34), .Location = New Point(20, 28),
             .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
         Dim lblInst As New Label With {
-            .Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas,
+            .Text = LaporanInfo.Unit & " - " & LaporanInfo.Universitas,
             .ForeColor = Color.FromArgb(215, 245, 245),
-            .Font = New Font("Segoe UI", 10.0F),
-            .AutoSize = False, .Size = New Size(340, 48), .Location = New Point(20, 232),
-            .TextAlign = ContentAlignment.TopCenter, .BackColor = Color.Transparent}
+            .Font = New Font("Segoe UI", 9.0F),
+            .AutoSize = False, .Size = New Size(350, 24), .Location = New Point(20, 64),
+            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
+        Dim picVector As New PictureBox With {
+            .Image = Theme.LoadImage("BackgroundImage.png"),
+            .SizeMode = PictureBoxSizeMode.Zoom,
+            .Size = New Size(330, 255), .Location = New Point(30, 102),
+            .BackColor = Color.Transparent}
         Dim lblDesc As New Label With {
             .Text = "Kelola koleksi buku, anggota, transaksi" & vbCrLf & "peminjaman & laporan secara terpadu.",
-            .ForeColor = Color.FromArgb(180, 225, 225),
+            .ForeColor = Color.FromArgb(190, 230, 230),
             .Font = New Font("Segoe UI", 9.0F),
-            .AutoSize = False, .Size = New Size(340, 44), .Location = New Point(20, 360),
+            .AutoSize = False, .Size = New Size(350, 44), .Location = New Point(20, 386),
             .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
-        left.Controls.AddRange(New Control() {pic, lblApp, lblInst, lblDesc})
+        left.Controls.AddRange(New Control() {lblApp, lblInst, picVector, lblDesc})
 
         ' ---- sisi kanan: form login ----
         Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White}
