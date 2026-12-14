@@ -81,6 +81,14 @@ Public Class PanelDashboard
         AddHandler cardBuku.Click, Sub(s, e) navigate.Invoke(If(Session.IsAdmin, "buku", "lap_buku"))
         AddHandler cardPinjam.Click, Sub(s, e) navigate.Invoke("peminjaman")
         AddHandler cardTerlambat.Click, Sub(s, e) navigate.Invoke("lap_terlambat")
+        AddHandler todayStatus.TileClicked,
+            Sub(idx As Integer)
+                Select Case idx
+                    Case 0 : navigate.Invoke("peminjaman")
+                    Case 1 : navigate.Invoke("lap_peminjaman")
+                    Case 2 : navigate.Invoke("lap_buku")
+                End Select
+            End Sub
         AddHandler todayStatus.BannerClicked,
             Sub(s, e)
                 Using dlg As New NotifikasiTerlambatDialog()
