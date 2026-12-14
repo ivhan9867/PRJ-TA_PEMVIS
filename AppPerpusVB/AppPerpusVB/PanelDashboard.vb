@@ -154,12 +154,12 @@ Public Class PanelDashboard
             cardPinjam.SetData(bukuAktif, tempoMinggu & " jatuh tempo 7H", Tone.Netral)
             cardTerlambat.SetData(terlambat, If(terlambat > 0, "Denda Rp " & denda.ToString("N0", Idn), "Semua tepat waktu"), If(terlambat > 0, Tone.Bahaya, Tone.Sukses), terlambat > 0)
 
-            ' Status Hari Ini + Banner Aksen Coral Red
+            ' Status Hari Ini + Banner Aksen Coral Red (ringkas & anti-terpotong)
             todayStatus.SetData(
                 bukuAktif, tempoMinggu, habis,
                 "Perlu Perhatian",
-                If(terlambat > 0, terlambat & " Terlambat", "Semua Terkendali"),
-                If(terlambat > 0, "Denda berjalan Rp " & denda.ToString("N0", Idn) & " (klik detail)", "Klik untuk lihat jadwal jatuh tempo"),
+                If(terlambat > 0, terlambat & " Peminjaman Terlambat", "Semua Terkendali"),
+                If(terlambat > 0, "Denda berjalan Rp " & denda.ToString("N0", Idn), "Tidak ada keterlambatan hari ini"),
                 terlambat > 0)
 
             donut.SetData(kembali, dipinjam, terlambat)

@@ -17,14 +17,8 @@ Public Class MenuUtama
         .Text = ChrW(&HE700), .Font = Theme.IconFont,
         .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.SidebarBack,
         .Size = New Size(38, 38), .Cursor = Cursors.Hand}
-    Private ReadOnly btnBell As New Button With {
-        .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.TextDark,
-        .Font = Theme.SemiBold(8.5F), .AutoSize = True, .MinimumSize = New Size(0, 38), .Cursor = Cursors.Hand,
-        .Padding = New Padding(10, 0, 10, 0)}
-    Private ReadOnly btnProfile As New Button With {
-        .FlatStyle = FlatStyle.Flat, .BackColor = Theme.SidebarBack, .ForeColor = Color.White,
-        .Font = Theme.SemiBold(8.5F), .AutoSize = True, .MinimumSize = New Size(0, 38), .Cursor = Cursors.Hand,
-        .Padding = New Padding(12, 0, 12, 0)}
+    Private ReadOnly btnBell As New HeaderPillButton(ChrW(&HEA8F), "Semua Aman", False)
+    Private ReadOnly btnProfile As New HeaderPillButton("", "", True)
     Private ReadOnly profileMenu As New ContextMenuStrip()
     Private ReadOnly clock As New System.Windows.Forms.Timer With {.Interval = 1000}
 
@@ -163,7 +157,6 @@ Public Class MenuUtama
         lblDate.BackColor = Color.White
         headerCard.Controls.Add(lblDate)
 
-        btnBell.FlatAppearance.BorderSize = 0
         btnBell.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         tip.SetToolTip(btnBell, "Notifikasi buku jatuh tempo & terlambat")
         AddHandler btnBell.Click,
@@ -175,10 +168,9 @@ Public Class MenuUtama
             End Sub
         headerCard.Controls.Add(btnBell)
 
-        btnProfile.FlatAppearance.BorderSize = 0
-        btnProfile.Text = ChrW(&HE77B) & "  " & Session.NamaUser & " (" & Session.Level & ")"
+        Dim inisial As String = If(String.IsNullOrWhiteSpace(Session.NamaUser), "U", Session.NamaUser.Trim().Substring(0, 1).ToUpper())
+        btnProfile.ConfigureAvatar(inisial, Session.NamaUser & " (" & Session.Level & ")", Theme.SidebarBack, Color.White, Color.FromArgb(25, 65, 145), True)
         btnProfile.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-        Theme.ApplyRounded(btnProfile, 10)
         headerCard.Controls.Add(btnProfile)
 
         AddHandler headerCard.Resize, Sub(s, e) PositionHeaderRight()
@@ -213,15 +205,10 @@ Public Class MenuUtama
     Private Sub UpdateBell()
         Dim n As Integer = NotifikasiTerlambatDialog.HitungPerluPerhatian()
         If n > 0 Then
-            btnBell.Text = ChrW(&HEA8F) & "  " & n & " Jatuh Tempo"
-            btnBell.BackColor = Color.FromArgb(254, 236, 236)
-            btnBell.ForeColor = Theme.Coral
+            btnBell.ConfigureGlyph(ChrW(&HEA8F), n & " Jatuh Tempo", Color.FromArgb(255, 241, 241), Theme.Coral, Color.FromArgb(252, 205, 205), True)
         Else
-            btnBell.Text = ChrW(&HEA8F) & "  Semua Aman"
-            btnBell.BackColor = Color.FromArgb(240, 245, 255)
-            btnBell.ForeColor = Theme.SidebarBack
+            btnBell.ConfigureGlyph(ChrW(&HEA8F), "Semua Aman", Color.FromArgb(242, 246, 255), Theme.SidebarBack, Color.FromArgb(218, 228, 248), False)
         End If
-        Theme.ApplyRounded(btnBell, 10)
         PositionHeaderRight()
     End Sub
 
@@ -809,6 +796,140 @@ Friend Class DoubleBufferedCard
               pen As New Pen(Theme.CardEdge, 1.0F)
             g.FillPath(br, path)
             g.DrawPath(pen, path)
+        End Using
+    End Sub
+
+End Class
+
+''' <summary>
+''' Tombol pil header anti-aliased (menggambar ikon MDL2 / avatar inisial terpisah dari teks Poppins,
+''' sehingga 100% bebas kotak kosong / tofu box dan sudut tetap halus).
+''' </summary>
+Friend Class HeaderPillButton
+    Inherits Control
+
+    Private iconGlyph As String = ""
+    Private avatarChar As String = ""
+    Private labelText As String = ""
+    Private fillCol As Color = Color.FromArgb(242, 246, 255)
+    Private fgCol As Color = Theme.SidebarBack
+    Private edgeCol As Color = Color.FromArgb(220, 230, 248)
+    Private showDot As Boolean = False
+    Private showChevron As Boolean = False
+    Private isHover As Boolean = False
+
+    Public Sub New(glyph As String, text As String, hasChevron As Boolean)
+        iconGlyph = glyph
+        labelText = text
+        showChevron = hasChevron
+        Height = 38
+        Cursor = Cursors.Hand
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        UpdateSize()
+    End Sub
+
+    Public Sub ConfigureGlyph(glyph As String, text As String, fill As Color, fg As Color, edge As Color, dot As Boolean)
+        iconGlyph = glyph
+        avatarChar = ""
+        labelText = text
+        fillCol = fill
+        fgCol = fg
+        edgeCol = edge
+        showDot = dot
+        showChevron = False
+        UpdateSize()
+        Invalidate()
+    End Sub
+
+    Public Sub ConfigureAvatar(initial As String, text As String, fill As Color, fg As Color, edge As Color, chevron As Boolean)
+        avatarChar = initial
+        iconGlyph = ""
+        labelText = text
+        fillCol = fill
+        fgCol = fg
+        edgeCol = edge
+        showDot = False
+        showChevron = chevron
+        UpdateSize()
+        Invalidate()
+    End Sub
+
+    Private Sub UpdateSize()
+        Using bmp As New Bitmap(1, 1), g As Graphics = Graphics.FromImage(bmp), f As Font = Theme.SemiBold(8.5F)
+            Dim tw As Integer = CInt(Math.Ceiling(g.MeasureString(labelText, f).Width))
+            Dim extraLeft As Integer = If(avatarChar <> "", 38, 34)
+            Dim extraRight As Integer = If(showChevron, 28, 16)
+            Width = Math.Max(96, extraLeft + tw + extraRight)
+            Height = 38
+        End Using
+    End Sub
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+        g.Clear(Color.White)
+
+        Dim r As New RectangleF(0.5F, 0.5F, Width - 2.0F, Height - 2.0F)
+        Dim bgCol As Color = If(isHover, ControlPaint.Dark(fillCol, 0.04F), fillCol)
+        Using p As GraphicsPath = DrawUtil.RoundRect(r, 12.0F),
+              brBg As New SolidBrush(bgCol),
+              penE As New Pen(edgeCol, 1.0F)
+            g.FillPath(brBg, p)
+            g.DrawPath(penE, p)
+        End Using
+
+        Using sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
+              sfL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center, .FormatFlags = StringFormatFlags.NoWrap},
+              fTxt As Font = Theme.SemiBold(8.5F),
+              brFg As New SolidBrush(fgCol)
+            Dim tx As Single = 12.0F
+            If avatarChar <> "" Then
+                ' Avatar lingkaran inisial user
+                Dim av As New RectangleF(8.0F, 7.0F, 24.0F, 24.0F)
+                Using brAv As New SolidBrush(Color.FromArgb(46, 255, 255, 255)),
+                      fAv As Font = Theme.UiFont(8.5F, FontStyle.Bold)
+                    g.FillEllipse(brAv, av)
+                    g.DrawString(avatarChar, fAv, brFg, av, sfC)
+                End Using
+                tx = 38.0F
+            ElseIf iconGlyph <> "" Then
+                ' Ikon MDL2 bersih (bukan font Poppins!)
+                Dim ic As New RectangleF(10.0F, 0.0F, 22.0F, Height)
+                Using fIc As New Font("Segoe MDL2 Assets", 11.0F)
+                    g.DrawString(iconGlyph, fIc, brFg, ic, sfC)
+                End Using
+                If showDot Then
+                    Using brDot As New SolidBrush(Theme.Coral), penW As New Pen(bgCol, 1.4F)
+                        g.FillEllipse(brDot, 23.0F, 9.0F, 7.0F, 7.0F)
+                        g.DrawEllipse(penW, 23.0F, 9.0F, 7.0F, 7.0F)
+                    End Using
+                End If
+                tx = 35.0F
+            End If
+
+            Dim rightPad As Single = If(showChevron, 24.0F, 12.0F)
+            g.DrawString(labelText, fTxt, brFg, New RectangleF(tx, 0.0F, Width - tx - rightPad, Height), sfL)
+
+            If showChevron Then
+                Using fCh As New Font("Segoe MDL2 Assets", 8.0F),
+                      brCh As New SolidBrush(Color.FromArgb(190, fgCol))
+                    g.DrawString(ChrW(&HE70D), fCh, brCh, New RectangleF(Width - 24.0F, 1.0F, 18.0F, Height), sfC)
+                End Using
+            End If
         End Using
     End Sub
 

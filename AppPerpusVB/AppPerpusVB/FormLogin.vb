@@ -6,12 +6,10 @@ Public Class FormLogin
     Inherits Form
 
     Private ReadOnly txtUsername As New TextBox With {.BorderStyle = BorderStyle.None, .BackColor = Color.White, .ForeColor = Theme.TextDark, .PlaceholderText = "Masukkan username"}
-    Private ReadOnly txtPassword As New TextBox With {.BorderStyle = BorderStyle.None, .BackColor = Color.White, .ForeColor = Theme.TextDark, .PlaceholderText = "Masukkan password", .UseSystemPasswordChar = True}
+    Private ReadOnly txtPassword As New TextBox With {.BorderStyle = BorderStyle.None, .BackColor = Color.White, .ForeColor = Theme.TextDark, .PlaceholderText = "Masukkan password", .PasswordChar = "•"c}
     Private ReadOnly chkShow As New CheckBox With {.Text = "Tampilkan password", .AutoSize = True, .ForeColor = Theme.TextMuted, .BackColor = Color.White}
-    Private ReadOnly btnLogin As Button = Theme.MakeButton("LOGIN", Theme.SidebarBack, 148)
-    Private ReadOnly btnKeluar As New Button With {
-        .Text = "KELUAR", .FlatStyle = FlatStyle.Flat, .BackColor = Color.White, .ForeColor = Theme.TextDark,
-        .Size = New Size(148, 42), .Cursor = Cursors.Hand, .UseVisualStyleBackColor = False}
+    Private ReadOnly btnLogin As Button = Theme.MakeButton("LOGIN", Theme.SidebarBack, 152)
+    Private ReadOnly btnKeluar As New OutlineButton("KELUAR", 152, 42)
 
     Private ReadOnly vectorImg As Image
     Private ReadOnly logoImg As Image
@@ -39,12 +37,12 @@ Public Class FormLogin
         Dim fx As Integer = 64
 
         ' ---- Input stack (ditempatkan tepat di dalam kartu bertumpuk yang digambar di OnPaint) ----
-        txtUsername.Font = Theme.SemiBold(9.5F)
-        txtUsername.Location = New Point(fx + 20, 250)
+        txtUsername.Font = Theme.MediumFont(9.5F)
+        txtUsername.Location = New Point(fx + 20, 252)
         txtUsername.Width = 294
 
-        txtPassword.Font = Theme.SemiBold(9.5F)
-        txtPassword.Location = New Point(fx + 20, 314)
+        txtPassword.Font = Theme.UiFont(9.5F)
+        txtPassword.Location = New Point(fx + 20, 316)
         txtPassword.Width = 294
 
         AddHandler txtUsername.GotFocus, Sub(s, e) SetActiveField(0)
@@ -61,23 +59,21 @@ Public Class FormLogin
             .Font = Theme.UiFont(8.25F), .Location = New Point(fx + 236, 368)}
         AddHandler lnkDb.LinkClicked, Sub(s, e) BukaPengaturanDb()
 
-        ' ---- Tombol LOGIN (solid Navy) + KELUAR (outline bersih) ----
+        ' ---- Tombol LOGIN (solid Navy) + KELUAR (outline anti-aliased bersih) ----
         btnLogin.Height = 42
         btnLogin.Font = Theme.SemiBold(9.0F)
         btnLogin.Location = New Point(fx, 412)
 
-        btnKeluar.Font = Theme.SemiBold(9.0F)
-        btnKeluar.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225)
-        btnKeluar.FlatAppearance.BorderSize = 1
-        btnKeluar.FlatAppearance.MouseOverBackColor = Color.FromArgb(244, 246, 251)
-        btnKeluar.Location = New Point(fx + 162, 412)
-        Theme.ApplyRounded(btnKeluar, 10)
+        btnKeluar.Location = New Point(fx + 166, 412)
         AddHandler btnKeluar.Click, Sub(s, e) DialogResult = DialogResult.Cancel
 
         Controls.AddRange(New Control() {txtUsername, txtPassword, chkShow, lnkDb, btnLogin, btnKeluar})
 
         AcceptButton = btnLogin
-        AddHandler chkShow.CheckedChanged, Sub(s, e) txtPassword.UseSystemPasswordChar = Not chkShow.Checked
+        AddHandler chkShow.CheckedChanged,
+            Sub(s, e)
+                txtPassword.PasswordChar = If(chkShow.Checked, ControlChars.NullChar, "•"c)
+            End Sub
         AddHandler btnLogin.Click, Sub(s, e) ProsesLogin()
 
         ' Animasi smooth masuk (fade + gelombang ilustrasi naik halus)
@@ -235,18 +231,20 @@ Public Class FormLogin
               brW As New SolidBrush(Color.White),
               penE As New Pen(Theme.CardEdge, 1.0F)
             g.FillPath(brW, cp)
+
+            ' Clip divider & garis aksen vertikal aktif ke dalam sudut membulat kartu (tidak pernah bocor keluar!)
+            Dim stCard As GraphicsState = g.Save()
+            g.SetClip(cp)
+            Using penDiv As New Pen(Color.FromArgb(236, 240, 249), 1.0F)
+                g.DrawLine(penDiv, fx, 287.0F, fx + 330.0F, 287.0F)
+            End Using
+            Dim stripeY As Single = If(activeField = 0, 224.0F, 287.0F)
+            Using brAct As New SolidBrush(Theme.SidebarBack)
+                g.FillRectangle(brAct, fx, stripeY, 4.5F, 63.0F)
+            End Using
+            g.Restore(stCard)
+
             g.DrawPath(penE, cp)
-        End Using
-
-        ' Divider halus di tengah (antara Username & Password)
-        Using penDiv As New Pen(Color.FromArgb(236, 240, 249), 1.0F)
-            g.DrawLine(penDiv, fx + 1.0F, 287.0F, fx + 329.0F, 287.0F)
-        End Using
-
-        ' Garis aksen vertikal Royal Navy di sisi kiri field yang sedang aktif!
-        Dim stripeY As Single = If(activeField = 0, 225.0F, 288.0F)
-        Using brAct As New SolidBrush(Theme.SidebarBack)
-            g.FillRectangle(brAct, fx + 1.0F, stripeY, 4.0F, 61.0F)
         End Using
 
         ' Mini label USERNAME & PASSWORD di dalam kartu
@@ -257,10 +255,10 @@ Public Class FormLogin
             g.DrawString("PASSWORD", fMini, If(activeField = 1, brActLbl, brLbl), fx + 20.0F, 295.0F)
         End Using
 
-        ' ---- 6. Footer Instansi di Kiri Bawah ----
+        ' ---- 6. Footer Instansi di Kiri Bawah (pakai ClientSize.Height agar tidak terpotong!) ----
         Using fFoot As Font = Theme.UiFont(7.75F),
               brMuted As New SolidBrush(Theme.TextMuted)
-            g.DrawString(LaporanInfo.Universitas & "  •  " & LaporanInfo.Kota, fFoot, brMuted, fx, Height - 44.0F)
+            g.DrawString(LaporanInfo.Universitas & "  •  " & LaporanInfo.Kota, fFoot, brMuted, fx, ClientSize.Height - 36.0F)
         End Using
     End Sub
 
@@ -379,6 +377,52 @@ Public Class FormLogin
             If logoImg IsNot Nothing Then logoImg.Dispose()
         End If
         MyBase.Dispose(disposing)
+    End Sub
+
+End Class
+
+''' <summary>Tombol outline anti-aliased bersih (tanpa border terpotong Region).</summary>
+Friend Class OutlineButton
+    Inherits Control
+
+    Private isHover As Boolean = False
+
+    Public Sub New(text As String, w As Integer, h As Integer)
+        Me.Text = text
+        Size = New Size(w, h)
+        Cursor = Cursors.Hand
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+    End Sub
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+        g.Clear(Color.White)
+        Dim r As New RectangleF(1.0F, 1.0F, Width - 3.0F, Height - 3.0F)
+        Using p As GraphicsPath = DrawUtil.RoundRect(r, 10.0F),
+              br As New SolidBrush(If(isHover, Color.FromArgb(244, 247, 254), Color.White)),
+              pen As New Pen(If(isHover, Theme.SidebarBack, Color.FromArgb(203, 213, 225)), 1.3F),
+              fTxt As Font = Theme.SemiBold(9.0F),
+              brTxt As New SolidBrush(Theme.TextDark),
+              sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+            g.FillPath(br, p)
+            g.DrawPath(pen, p)
+            g.DrawString(Text, fTxt, brTxt, r, sf)
+        End Using
     End Sub
 
 End Class

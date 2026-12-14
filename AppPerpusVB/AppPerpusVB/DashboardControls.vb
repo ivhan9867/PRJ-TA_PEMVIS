@@ -399,20 +399,18 @@ Friend Class TodayStatusControl
         g.Clear(Color.White)
 
         Dim eased As Single = DrawUtil.EaseOut(animProg)
-        Dim gap As Single = 14.0F
+        Dim gap As Single = 12.0F
         Dim tileW As Single = (Width - gap * 2.0F) / 3.0F
-        Dim tileH As Single = Math.Max(92.0F, Height * 0.56F)
+        Dim tileH As Single = Math.Max(88.0F, Height * 0.54F)
         Dim labels() As String = {"Buku Dipinjam", "Tempo 7 Hari", "Stok Habis"}
         Dim subs() As String = {"Sedang aktif", "Jadwal kembali", If(m3Val > 0, "Perlu restok", "Semua aman")}
         Dim glyphs() As String = {ChrW(&HE736), ChrW(&HE823), ChrW(&HE7BA)}
         Dim accents() As Color = {DrawUtil.Navy, Theme.Amber, DrawUtil.Coral}
-        Dim bgTop() As Color = {Color.FromArgb(242, 246, 255), Color.FromArgb(255, 250, 239), Color.FromArgb(255, 244, 244)}
-        Dim bgBot() As Color = {Color.FromArgb(248, 250, 255), Color.FromArgb(255, 253, 248), Color.FromArgb(255, 250, 250)}
+        Dim bgFill() As Color = {Color.FromArgb(245, 248, 255), Color.FromArgb(255, 251, 243), Color.FromArgb(255, 246, 246)}
         Dim vals() As Integer = {m1Val, m2Val, m3Val}
 
-        Using fIcon As New Font("Segoe MDL2 Assets", 13.0F),
-              fWm As New Font("Segoe MDL2 Assets", 34.0F),
-              fNum As Font = Theme.UiFont(21.0F, FontStyle.Bold),
+        Using fIcon As New Font("Segoe MDL2 Assets", 12.5F),
+              fNum As Font = Theme.UiFont(19.5F, FontStyle.Bold),
               fLbl As Font = Theme.SemiBold(8.5F),
               fSub As Font = Theme.UiFont(7.25F),
               brDark As New SolidBrush(Theme.TextDark),
@@ -427,41 +425,32 @@ Friend Class TodayStatusControl
                 tileRects(i) = r
                 Dim acc As Color = accents(i)
 
-                ' Subtle shadow + soft tinted gradient card + border
-                Using shP As GraphicsPath = DrawUtil.RoundRect(New RectangleF(rx + 1.0F, r.Y + 3.0F, tileW - 2.0F, r.Height), 15.0F),
-                      shBr As New SolidBrush(Color.FromArgb(If(i = hoverTile, 24, 10), acc))
-                    g.FillPath(shBr, shP)
-                End Using
-
-                Using tp As GraphicsPath = DrawUtil.RoundRect(r, 15.0F),
-                      bg As New LinearGradientBrush(r, bgTop(i), bgBot(i), 135.0F),
-                      penB As New Pen(If(i = hoverTile, acc, Color.FromArgb(45, acc)), If(i = hoverTile, 1.3F, 1.0F))
+                Using tp As GraphicsPath = DrawUtil.RoundRect(r, 14.0F),
+                      bg As New SolidBrush(bgFill(i)),
+                      penB As New Pen(If(i = hoverTile, acc, Color.FromArgb(38, acc)), If(i = hoverTile, 1.3F, 1.0F))
                     g.FillPath(bg, tp)
 
-                    ' Clip ornamen dekoratif ke dalam sudut kartu
+                    ' Satu ornamen lembut di sudut kanan atas (bersih & berkelas, tidak ramai!)
                     Dim st As GraphicsState = g.Save()
                     g.SetClip(tp)
-                    ' Top colored accent bar (3px)
-                    Using brTop As New SolidBrush(acc)
-                        g.FillRectangle(brTop, r.X, r.Y, r.Width, 3.5F)
-                    End Using
-                    ' Decorative corner concentric circles + subtle watermark glyph
-                    Using brOrb As New SolidBrush(Color.FromArgb(16, acc)),
-                          penRing As New Pen(Color.FromArgb(20, acc), 1.0F),
-                          brWm As New SolidBrush(Color.FromArgb(13, acc))
-                        g.FillEllipse(brOrb, r.Right - 48.0F, r.Y - 22.0F, 72.0F, 72.0F)
-                        g.DrawEllipse(penRing, r.Right - 60.0F, r.Y - 34.0F, 96.0F, 96.0F)
-                        g.DrawString(glyphs(i), fWm, brWm, r.Right - 46.0F, r.Bottom - 44.0F)
+                    Using brOrb As New SolidBrush(Color.FromArgb(14, acc))
+                        g.FillEllipse(brOrb, r.Right - 42.0F, r.Y - 22.0F, 64.0F, 64.0F)
                     End Using
                     g.Restore(st)
                     g.DrawPath(penB, tp)
                 End Using
 
-                ' Konten tile: ikon badge solid lembut di kiri-atas + angka besar & label rapi
-                Dim contentMid As Single = r.Y + r.Height / 2.0F
-                Dim icSz As Single = 32.0F
-                Dim icRect As New RectangleF(r.X + 14.0F, r.Y + 14.0F, icSz, icSz)
-                Using icP As GraphicsPath = DrawUtil.RoundRect(icRect, 9.0F),
+                ' Layout anti-tumpuk di segala ukuran jendela:
+                ' Baris 1 (kiri-kanan): [Ikon 34x34] + [Angka besar] sejajar horizontal
+                ' Baris 2: Label utama
+                ' Baris 3 (jika tinggi >= 106px): Sublabel
+                Dim showSub As Boolean = (r.Height >= 106.0F)
+                Dim stackH As Single = If(showSub, 72.0F, 56.0F)
+                Dim topY As Single = r.Y + Math.Max(10.0F, (r.Height - stackH) / 2.0F)
+                Dim icSz As Single = 34.0F
+                Dim icRect As New RectangleF(r.X + 14.0F, topY, icSz, icSz)
+
+                Using icP As GraphicsPath = DrawUtil.RoundRect(icRect, 10.0F),
                       brIcBg As New SolidBrush(acc),
                       brW As New SolidBrush(Color.White),
                       brAcc As New SolidBrush(acc)
@@ -469,59 +458,54 @@ Friend Class TodayStatusControl
                     g.DrawString(glyphs(i), fIcon, brW, icRect, sfC)
 
                     Dim n As Integer = CInt(Math.Round(vals(i) * eased))
-                    Dim numY As Single = Math.Max(icRect.Bottom + 4.0F, contentMid - 6.0F)
-                    g.DrawString(n.ToString("N0", Idn), fNum, If(i = 2 AndAlso vals(i) > 0, brAcc, brDark), New RectangleF(r.X + 14.0F, numY - 8.0F, tileW - 28.0F, 32.0F), sfL)
-                    g.DrawString(labels(i), fLbl, brDark, New RectangleF(r.X + 14.0F, numY + 23.0F, tileW - 28.0F, 18.0F), sfL)
-                    If r.Height >= 112.0F Then
-                        g.DrawString(subs(i), fSub, brMuted, New RectangleF(r.X + 14.0F, numY + 40.0F, tileW - 28.0F, 15.0F), sfL)
+                    Dim numX As Single = icRect.Right + 10.0F
+                    g.DrawString(n.ToString("N0", Idn), fNum, If(i = 2 AndAlso vals(i) > 0, brAcc, brDark), New RectangleF(numX, topY - 1.0F, r.Right - numX - 10.0F, icSz + 2.0F), sfL)
+                    g.DrawString(labels(i), fLbl, brDark, New RectangleF(r.X + 14.0F, icRect.Bottom + 7.0F, tileW - 28.0F, 18.0F), sfL)
+                    If showSub Then
+                        g.DrawString(subs(i), fSub, brMuted, New RectangleF(r.X + 14.0F, icRect.Bottom + 24.0F, tileW - 28.0F, 15.0F), sfL)
                     End If
                 End Using
             Next
         End Using
 
-        ' ---- Banner Bawah: Executive Alert Strip berornamen ----
+        ' ---- Banner Bawah: Alert Strip Bersih & Proporsional (Anti Terpotong!) ----
         Dim by As Single = tileH + 14.0F
-        Dim bh As Single = Math.Max(66.0F, Height - by - 4.0F)
+        Dim bh As Single = Math.Max(64.0F, Height - by - 4.0F)
         bannerRect = New RectangleF(0.0F, by, Width - 1.0F, bh)
         Dim barColor As Color = If(bannerAlert, DrawUtil.Coral, DrawUtil.Navy)
-        Dim bBgL As Color = If(bannerAlert, Color.FromArgb(255, 241, 241), Color.FromArgb(241, 245, 255))
-        Dim bBgR As Color = If(bannerAlert, Color.FromArgb(255, 248, 248), Color.FromArgb(248, 250, 255))
+        Dim bBgL As Color = If(bannerAlert, Color.FromArgb(255, 244, 244), Color.FromArgb(244, 247, 255))
+        Dim bBgR As Color = If(bannerAlert, Color.FromArgb(255, 249, 249), Color.FromArgb(249, 251, 255))
 
-        Using bp As GraphicsPath = DrawUtil.RoundRect(bannerRect, 15.0F),
+        Using bp As GraphicsPath = DrawUtil.RoundRect(bannerRect, 14.0F),
               bg As New LinearGradientBrush(bannerRect, bBgL, bBgR, 0.0F),
-              penB As New Pen(If(hoverBanner, barColor, Color.FromArgb(65, barColor)), If(hoverBanner, 1.4F, 1.0F))
+              penB As New Pen(If(hoverBanner, barColor, Color.FromArgb(55, barColor)), If(hoverBanner, 1.4F, 1.0F))
             g.FillPath(bg, bp)
 
-            ' Ornamen lengkung & gelombang halus di latar banner (tidak lagi polos/flat!)
             Dim st As GraphicsState = g.Save()
             g.SetClip(bp)
             Using brStrip As New SolidBrush(barColor),
-                  brOrb1 As New SolidBrush(Color.FromArgb(16, barColor)),
-                  penArc As New Pen(Color.FromArgb(22, barColor), 1.2F)
-                g.FillRectangle(brStrip, 0.0F, by, 6.0F, bh)
-                g.FillEllipse(brOrb1, Width * 0.38F, by - 36.0F, 110.0F, 110.0F)
-                g.DrawEllipse(penArc, Width * 0.34F, by - 50.0F, 140.0F, 140.0F)
-                g.FillEllipse(brOrb1, Width * 0.56F, by + 18.0F, 76.0F, 76.0F)
+                  brOrb1 As New SolidBrush(Color.FromArgb(12, barColor))
+                g.FillRectangle(brStrip, 0.0F, by, 5.0F, bh)
+                g.FillEllipse(brOrb1, Width * 0.48F, by - 28.0F, 92.0F, 92.0F)
             End Using
             g.Restore(st)
             g.DrawPath(penB, bp)
         End Using
 
         Dim bMidY As Single = by + bh / 2.0F
-        ' Ikon badge solid di kiri banner
-        Dim bIcSz As Single = 40.0F
-        Dim bIcRect As New RectangleF(18.0F, bMidY - bIcSz / 2.0F, bIcSz, bIcSz)
-        Using icP As GraphicsPath = DrawUtil.RoundRect(bIcRect, 11.0F),
+        Dim bIcSz As Single = 38.0F
+        Dim bIcRect As New RectangleF(16.0F, bMidY - bIcSz / 2.0F, bIcSz, bIcSz)
+        Using icP As GraphicsPath = DrawUtil.RoundRect(bIcRect, 10.0F),
               brIc As New SolidBrush(barColor),
               brW As New SolidBrush(Color.White),
-              fIc As New Font("Segoe MDL2 Assets", 15.0F),
+              fIc As New Font("Segoe MDL2 Assets", 14.0F),
               sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
             g.FillPath(brIc, icP)
             g.DrawString(If(bannerAlert, ChrW(&HEA8F), ChrW(&HE73E)), fIc, brW, bIcRect, sfC)
         End Using
 
-        ' Tombol pill CTA di kanan banner
-        Dim ctaW As Single = 108.0F
+        ' Tombol pill CTA ringkas di kanan
+        Dim ctaW As Single = 88.0F
         Dim ctaH As Single = 32.0F
         Dim ctaRect As New RectangleF(Width - ctaW - 14.0F, bMidY - ctaH / 2.0F, ctaW, ctaH)
         Using ctaP As GraphicsPath = DrawUtil.RoundRect(ctaRect, 10.0F),
@@ -530,20 +514,19 @@ Friend Class TodayStatusControl
               fCta As Font = Theme.SemiBold(8.0F),
               sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
             g.FillPath(brCta, ctaP)
-            g.DrawString("Lihat Detail  ›", fCta, brW, ctaRect, sfC)
+            g.DrawString("Detail  ›", fCta, brW, ctaRect, sfC)
         End Using
 
-        ' Teks judul & detail di tengah-kiri banner
-        Dim txtX As Single = bIcRect.Right + 14.0F
-        Dim txtW As Single = Math.Max(100.0F, ctaRect.Left - txtX - 12.0F)
-        Using fTitle As Font = Theme.UiFont(10.5F, FontStyle.Bold),
-              fSub As Font = Theme.UiFont(8.25F),
+        Dim txtX As Single = bIcRect.Right + 12.0F
+        Dim txtW As Single = Math.Max(80.0F, ctaRect.Left - txtX - 10.0F)
+        Using fTitle As Font = Theme.UiFont(10.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(8.0F),
               brAcc As New SolidBrush(barColor),
               brDark As New SolidBrush(Theme.TextDark),
               brMuted As New SolidBrush(Theme.TextMuted),
               sfL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
-            g.DrawString(bannerLeft & "  •  " & bannerRightTitle, fTitle, If(bannerAlert, brAcc, brDark), New RectangleF(txtX, bMidY - 21.0F, txtW, 22.0F), sfL)
-            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(txtX, bMidY + 3.0F, txtW, 18.0F), sfL)
+            g.DrawString(bannerRightTitle, fTitle, If(bannerAlert, brAcc, brDark), New RectangleF(txtX, bMidY - 20.0F, txtW, 21.0F), sfL)
+            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(txtX, bMidY + 2.0F, txtW, 18.0F), sfL)
         End Using
     End Sub
 
