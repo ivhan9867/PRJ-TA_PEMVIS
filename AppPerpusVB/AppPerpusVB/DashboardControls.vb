@@ -1,5 +1,6 @@
 Imports System.Drawing.Drawing2D
 Imports System.Drawing.Text
+Imports System.Globalization
 
 Public Enum Tone
     Netral
@@ -8,23 +9,31 @@ Public Enum Tone
     Bahaya
 End Enum
 
-''' <summary>Helper gambar untuk kontrol dashboard.</summary>
+''' <summary>Helper gambar &amp; easing animasi 60fps untuk kontrol dashboard modern.</summary>
 Friend Module DrawUtil
 
-    Public ReadOnly EdgeColor As Color = Color.FromArgb(225, 229, 232)
-    Public ReadOnly GridColor As Color = Color.FromArgb(232, 236, 239)
-    Public ReadOnly ColBlue As Color = Color.FromArgb(42, 120, 214)
-    Public ReadOnly ColAqua As Color = Color.FromArgb(27, 175, 122)
-    Public ReadOnly ColRed As Color = Color.FromArgb(208, 59, 59)
+    Public ReadOnly EdgeColor As Color = Color.FromArgb(230, 236, 248)
+    Public ReadOnly GridColor As Color = Color.FromArgb(236, 240, 249)
+    Public ReadOnly Navy As Color = Color.FromArgb(11, 42, 107)
+    Public ReadOnly RoyalBlue As Color = Color.FromArgb(24, 68, 156)
+    Public ReadOnly Coral As Color = Color.FromArgb(235, 77, 75)
+    Public ReadOnly SoftCoral As Color = Color.FromArgb(247, 138, 136)
+    Public ReadOnly SoftIce As Color = Color.FromArgb(245, 247, 253)
+
+    Public Function EaseOut(t As Single) As Single
+        Dim c As Single = Math.Max(0.0F, Math.Min(1.0F, t))
+        Dim inv As Single = 1.0F - c
+        Return 1.0F - (inv * inv * inv)
+    End Function
 
     Public Function ToneColor(t As Tone) As Color
         Select Case t
             Case Tone.Sukses
-                Return Color.FromArgb(20, 130, 80)
+                Return Color.FromArgb(16, 150, 105)
             Case Tone.Peringatan
-                Return Color.FromArgb(170, 105, 0)
+                Return Color.FromArgb(217, 119, 6)
             Case Tone.Bahaya
-                Return Color.FromArgb(190, 40, 55)
+                Return Coral
             Case Else
                 Return Theme.TextMuted
         End Select
@@ -36,8 +45,13 @@ Friend Module DrawUtil
     End Sub
 
     Public Function RoundRect(r As RectangleF, radius As Single) As GraphicsPath
-        Dim d As Single = radius * 2.0F
+        Dim rad As Single = Math.Min(radius, Math.Min(r.Width / 2.0F, r.Height / 2.0F))
+        Dim d As Single = rad * 2.0F
         Dim p As New GraphicsPath()
+        If rad < 0.5F Then
+            p.AddRectangle(r)
+            Return p
+        End If
         p.AddArc(r.X, r.Y, d, d, 180.0F, 90.0F)
         p.AddArc(r.Right - d, r.Y, d, d, 270.0F, 90.0F)
         p.AddArc(r.Right - d, r.Bottom - d, d, d, 0.0F, 90.0F)
@@ -46,7 +60,6 @@ Friend Module DrawUtil
         Return p
     End Function
 
-    ''' <summary>Batang dengan sudut atas membulat, sudut bawah siku.</summary>
     Public Function TopRound(r As RectangleF, radius As Single) As GraphicsPath
         Dim rad As Single = Math.Min(radius, Math.Min(r.Width / 2.0F, r.Height))
         Dim d As Single = rad * 2.0F
@@ -63,14 +76,18 @@ Friend Module DrawUtil
         Return p
     End Function
 
-    Public Sub PaintCardBackground(g As Graphics, w As Integer, h As Integer, parentBack As Color, fill As Color, edge As Color)
+    Public Sub PaintCardBackground(g As Graphics, w As Integer, h As Integer, parentBack As Color, fill As Color, edge As Color, Optional yOffset As Single = 0.0F)
         g.Clear(parentBack)
-        ' Soft drop shadow
-        Using shPath As GraphicsPath = RoundRect(New RectangleF(2.0F, 3.5F, w - 4.0F, h - 4.5F), 12.0F),
-              shBr As New SolidBrush(Color.FromArgb(14, 15, 23, 42))
-            g.FillPath(shBr, shPath)
+        ' Soft ambient shadow 2 lapis
+        Using s1 As GraphicsPath = RoundRect(New RectangleF(3.0F, 6.0F + yOffset, w - 6.0F, h - 8.0F), 18.0F),
+              br1 As New SolidBrush(Color.FromArgb(10, 11, 42, 107))
+            g.FillPath(br1, s1)
         End Using
-        Using path As GraphicsPath = RoundRect(New RectangleF(0.5F, 0.5F, w - 3.0F, h - 4.0F), 12.0F)
+        Using s2 As GraphicsPath = RoundRect(New RectangleF(2.0F, 4.0F + yOffset, w - 4.0F, h - 6.0F), 18.0F),
+              br2 As New SolidBrush(Color.FromArgb(14, 11, 42, 107))
+            g.FillPath(br2, s2)
+        End Using
+        Using path As GraphicsPath = RoundRect(New RectangleF(1.0F, 1.0F + yOffset, w - 3.0F, h - 5.0F), 18.0F)
             Using br As New SolidBrush(fill)
                 g.FillPath(br, path)
             End Using
@@ -82,17 +99,22 @@ Friend Module DrawUtil
 
 End Module
 
-''' <summary>Kartu angka ringkasan (judul, angka besar, keterangan, ikon).</summary>
+''' <summary>
+''' Kartu KPI gaya Dribbble: kotak ikon Royal Navy (atau Coral Red) di kiri + angka count-up animasi di kanan.
+''' </summary>
 Friend Class StatCard
     Inherits Control
 
+    Private Shared ReadOnly Idn As New CultureInfo("id-ID")
     Private ReadOnly title As String
     Private ReadOnly glyph As String
-    Private value As String = "-"
+    Private targetVal As Integer = 0
     Private caption As String = ""
     Private captionTone As Tone = Tone.Netral
     Private alert As Boolean = False
     Private isHover As Boolean = False
+    Private animProg As Single = 1.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
 
     Public Sub New(title As String, glyph As String)
         Me.title = title
@@ -101,6 +123,15 @@ Friend Class StatCard
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
         Dock = DockStyle.Fill
         Cursor = Cursors.Hand
+        AddHandler animTimer.Tick,
+            Sub(s, e)
+                animProg += 0.045F
+                If animProg >= 1.0F Then
+                    animProg = 1.0F
+                    animTimer.Stop()
+                End If
+                Invalidate()
+            End Sub
     End Sub
 
     Protected Overrides Sub OnMouseEnter(e As EventArgs)
@@ -115,11 +146,13 @@ Friend Class StatCard
         MyBase.OnMouseLeave(e)
     End Sub
 
-    Public Sub SetData(v As String, cap As String, t As Tone, Optional isAlert As Boolean = False)
-        value = v
+    Public Sub SetData(v As Integer, cap As String, t As Tone, Optional isAlert As Boolean = False)
+        targetVal = v
         caption = cap
         captionTone = t
         alert = isAlert
+        animProg = 0.0F
+        animTimer.Start()
         Invalidate()
     End Sub
 
@@ -127,47 +160,74 @@ Friend Class StatCard
         Dim g As Graphics = e.Graphics
         DrawUtil.Setup(g)
         Dim pb As Color = If(Parent IsNot Nothing, Parent.BackColor, Theme.PageBack)
-        Dim fill As Color = If(alert, Color.FromArgb(254, 242, 242), Color.White)
-        Dim accent As Color = If(alert, Color.FromArgb(205, 43, 59), Theme.Teal)
-        Dim edge As Color = If(isHover, accent, If(alert, Color.FromArgb(244, 199, 205), DrawUtil.EdgeColor))
-        DrawUtil.PaintCardBackground(g, Width, Height, pb, fill, edge)
+        Dim accent As Color = If(alert, DrawUtil.Coral, DrawUtil.Navy)
+        Dim edge As Color = If(isHover, accent, DrawUtil.EdgeColor)
+        Dim lift As Single = If(isHover, -1.5F, 0.0F)
 
-        ' Soft-tinted rounded icon badge
-        Dim badgeRect As New RectangleF(Width - 52.0F, 12.0F, 36.0F, 36.0F)
-        Using bp As GraphicsPath = DrawUtil.RoundRect(badgeRect, 9.0F),
-              bBr As New SolidBrush(Color.FromArgb(28, accent))
-            g.FillPath(bBr, bp)
+        DrawUtil.PaintCardBackground(g, Width, Height, pb, Color.White, edge, lift)
+
+        ' Kotak ikon besar membulat di kiri (persis referensi)
+        Dim boxSize As Single = 54.0F
+        Dim bx As Single = 18.0F
+        Dim by As Single = (Height - boxSize) / 2.0F - 2.0F + lift
+        Dim iconRect As New RectangleF(bx, by, boxSize, boxSize)
+
+        ' Colored glow di bawah kotak ikon
+        Using glowPath As GraphicsPath = DrawUtil.RoundRect(New RectangleF(bx + 2.0F, by + 5.0F, boxSize - 4.0F, boxSize - 2.0F), 14.0F),
+              glowBr As New SolidBrush(Color.FromArgb(48, accent))
+            g.FillPath(glowBr, glowPath)
+        End Using
+        Using iconPath As GraphicsPath = DrawUtil.RoundRect(iconRect, 14.0F),
+              grad As New LinearGradientBrush(iconRect, ControlPaint.Light(accent, 0.12F), accent, 135.0F)
+            g.FillPath(grad, iconPath)
         End Using
 
-        Using brTitle As New SolidBrush(If(alert, accent, Theme.TextMuted)),
-              brValue As New SolidBrush(If(alert, accent, Theme.TextDark)),
-              brAccent As New SolidBrush(accent),
+        Dim eased As Single = DrawUtil.EaseOut(animProg)
+        Dim displayNum As Integer = CInt(Math.Round(targetVal * eased))
+        Dim tx As Single = bx + boxSize + 16.0F
+        Dim tw As Single = Math.Max(40.0F, Width - tx - 14.0F)
+
+        Using fIcon As New Font("Segoe MDL2 Assets", 19.0F),
+              fVal As New Font("Segoe UI", 22.0F, FontStyle.Bold),
+              fTitle As New Font("Segoe UI", 9.5F, FontStyle.Bold),
+              fCap As New Font("Segoe UI", 8.5F),
+              brWhite As New SolidBrush(Color.White),
+              brVal As New SolidBrush(If(alert, DrawUtil.Coral, Theme.TextDark)),
+              brTitle As New SolidBrush(Theme.TextMuted),
               brCap As New SolidBrush(DrawUtil.ToneColor(captionTone)),
-              fValue As New Font("Segoe UI", 22.0F, FontStyle.Bold),
-              fCap As New Font("Segoe UI", 9.0F),
-              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-            g.DrawString(title, Theme.BaseFont, brTitle, 16.0F, 12.0F)
-            g.DrawString(glyph, Theme.IconFont, brAccent, badgeRect, sfCenter)
-            g.DrawString(value, fValue, brValue, 14.0F, 32.0F)
-            g.DrawString(caption, fCap, brCap, 16.0F, Height - 28.0F)
+              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
+              sfTrim As New StringFormat With {.Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
+            g.DrawString(glyph, fIcon, brWhite, iconRect, sfCenter)
+            g.DrawString(displayNum.ToString("N0", Idn), fVal, brVal, New RectangleF(tx, by - 4.0F, tw, 34.0F), sfTrim)
+            g.DrawString(title, fTitle, brTitle, New RectangleF(tx, by + 30.0F, tw, 20.0F), sfTrim)
+            g.DrawString(caption, fCap, brCap, New RectangleF(tx, by + 48.0F, tw, 18.0F), sfTrim)
         End Using
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
     End Sub
 
 End Class
 
-''' <summary>Panel kartu putih bersudut membulat dengan judul.</summary>
+''' <summary>Panel kartu putih bersudut membulat besar dengan judul &amp; subjudul opsional.</summary>
 Friend Class CardPanel
     Inherits Panel
 
     Private ReadOnly title As String
+    Private ReadOnly subtitle As String
 
-    Public Sub New(title As String)
+    Public Sub New(title As String, Optional subtitle As String = "")
         Me.title = title
+        Me.subtitle = subtitle
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
         Dock = DockStyle.Fill
-        Padding = New Padding(14, 44, 14, 12)
-        BackColor = Color.White
+        Padding = New Padding(18, 46, 18, 16)
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
@@ -175,413 +235,608 @@ Friend Class CardPanel
         DrawUtil.Setup(g)
         Dim pb As Color = If(Parent IsNot Nothing, Parent.BackColor, Theme.PageBack)
         DrawUtil.PaintCardBackground(g, Width, Height, pb, Color.White, DrawUtil.EdgeColor)
-        Using br As New SolidBrush(Theme.TextDark)
-            g.DrawString(title, Theme.BoldFont, br, 16.0F, 14.0F)
+        Using br As New SolidBrush(Theme.TextDark),
+              fTitle As New Font("Segoe UI", 11.5F, FontStyle.Bold)
+            g.DrawString(title, fTitle, br, 18.0F, 15.0F)
         End Using
+        If subtitle <> "" Then
+            Using brSub As New SolidBrush(Theme.TextMuted),
+                  fSub As New Font("Segoe UI", 8.5F),
+                  sfR As New StringFormat With {.Alignment = StringAlignment.Far}
+                g.DrawString(subtitle, fSub, brSub, New RectangleF(18.0F, 18.0F, Width - 36.0F, 22.0F), sfR)
+            End Using
+        End If
     End Sub
 
 End Class
 
-''' <summary>Grafik batang berpasangan (dua seri) dengan tooltip saat disorot.</summary>
-Friend Class BarChart
+''' <summary>
+''' Widget "Status Hari Ini" (persis referensi Today's Status + banner aksen Coral Red di bawah).
+''' </summary>
+Friend Class TodayStatusControl
     Inherits Control
 
-    Private labels As String() = New String() {}
-    Private a As Double() = New Double() {}
-    Private b As Double() = New Double() {}
-    Private hover As Integer = -1
-    Private ReadOnly nameA As String
-    Private ReadOnly nameB As String
+    Private Shared ReadOnly Idn As New CultureInfo("id-ID")
+    Private m1Val As Integer = 0
+    Private m2Val As Integer = 0
+    Private m3Val As Integer = 0
+    Private bannerLeft As String = "Status Terkini"
+    Private bannerRightTitle As String = "Semua Aman"
+    Private bannerRightSub As String = "Tidak ada keterlambatan"
+    Private bannerAlert As Boolean = False
+    Private hoverBanner As Boolean = False
+    Private bannerRect As RectangleF = RectangleF.Empty
+    Private animProg As Single = 1.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
 
-    Public Sub New(nameA As String, nameB As String)
-        Me.nameA = nameA
-        Me.nameB = nameB
+    Public Event BannerClicked As EventHandler
+
+    Public Sub New()
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
-        BackColor = Color.White
         Dock = DockStyle.Fill
-    End Sub
-
-    Public Sub SetData(lbl As String(), s1 As Double(), s2 As Double())
-        labels = lbl
-        a = s1
-        b = s2
-        hover = -1
-        Invalidate()
-    End Sub
-
-    Private Function TopValue() As Double
-        Dim m As Double = 0
-        For Each v As Double In a
-            m = Math.Max(m, v)
-        Next
-        For Each v As Double In b
-            m = Math.Max(m, v)
-        Next
-        Return Math.Max(4.0, Math.Ceiling(m / 4.0) * 4.0)
-    End Function
-
-    Private Function IsEmptyData() As Boolean
-        For Each v As Double In a
-            If v > 0 Then Return False
-        Next
-        For Each v As Double In b
-            If v > 0 Then Return False
-        Next
-        Return True
-    End Function
-
-    Protected Overrides Sub OnPaint(e As PaintEventArgs)
-        Dim g As Graphics = e.Graphics
-        DrawUtil.Setup(g)
-        g.Clear(BackColor)
-
-        Dim px0 As Single = 30.0F
-        Dim px1 As Single = Width - 4.0F
-        Dim py0 As Single = 28.0F
-        Dim py1 As Single = Height - 24.0F
-        If px1 - px0 < 40.0F OrElse py1 - py0 < 30.0F Then Return
-
-        Using fSmall As New Font("Segoe UI", 8.5F),
-              brMuted As New SolidBrush(Theme.TextMuted),
-              brText As New SolidBrush(Theme.TextDark),
-              penGrid As New Pen(DrawUtil.GridColor, 1.0F),
-              sfRight As New StringFormat With {.Alignment = StringAlignment.Far},
-              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center}
-
-            ' legenda (kanan atas)
-            Dim lx As Single = Width - 6.0F
-            For k As Integer = 1 To 0 Step -1
-                Dim nm As String = If(k = 1, nameB, nameA)
-                Dim col As Color = If(k = 1, DrawUtil.ColAqua, DrawUtil.ColBlue)
-                Dim tw As Single = g.MeasureString(nm, fSmall).Width
-                lx -= tw
-                g.DrawString(nm, fSmall, brText, lx, 4.0F)
-                lx -= 14.0F
-                Using br As New SolidBrush(col)
-                    g.FillRectangle(br, lx, 8.0F, 10.0F, 10.0F)
-                End Using
-                lx -= 10.0F
-            Next
-
-            Dim topV As Double = TopValue()
-            For k As Integer = 0 To 2
-                Dim y As Single = py1 - (py1 - py0) * k / 2.0F
-                g.DrawLine(penGrid, px0, y, px1, y)
-                g.DrawString(CInt(topV * k / 2.0).ToString(), fSmall, brMuted, New RectangleF(0.0F, y - 8.0F, px0 - 6.0F, 16.0F), sfRight)
-            Next
-
-            Dim n As Integer = labels.Length
-            If n = 0 Then Return
-
-            Dim groupW As Single = (px1 - px0) / n
-            Dim barW As Single = Math.Min(20.0F, groupW * 0.3F)
-
-            For i As Integer = 0 To n - 1
-                Dim cx As Single = px0 + groupW * (i + 0.5F)
-                If i = hover Then
-                    Using brHover As New SolidBrush(Color.FromArgb(244, 247, 248)),
-                          p As GraphicsPath = DrawUtil.RoundRect(New RectangleF(cx - groupW / 2.0F + 2.0F, py0 - 6.0F, groupW - 4.0F, py1 - py0 + 6.0F), 6.0F)
-                        g.FillPath(brHover, p)
-                    End Using
+        BackColor = Color.White
+        AddHandler animTimer.Tick,
+            Sub(s, e)
+                animProg += 0.045F
+                If animProg >= 1.0F Then
+                    animProg = 1.0F
+                    animTimer.Stop()
                 End If
-                DrawBar(g, a(i), topV, cx - barW - 1.5F, barW, py0, py1, DrawUtil.ColBlue)
-                DrawBar(g, b(i), topV, cx + 1.5F, barW, py0, py1, DrawUtil.ColAqua)
-                g.DrawString(labels(i), fSmall, brMuted, New RectangleF(cx - groupW / 2.0F, py1 + 5.0F, groupW, 16.0F), sfCenter)
-            Next
-
-            If IsEmptyData() Then
-                g.DrawString("Belum ada aktivitas dalam 7 hari terakhir", Theme.BaseFont, brMuted,
-                             New RectangleF(px0, py0, px1 - px0, py1 - py0), New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center})
-            End If
-
-            If hover >= 0 AndAlso hover < n Then DrawTooltip(g, fSmall, hover, px0 + groupW * (hover + 0.5F), groupW, py0)
-        End Using
+                Invalidate()
+            End Sub
     End Sub
 
-    Private Sub DrawBar(g As Graphics, v As Double, topV As Double, x As Single, w As Single, py0 As Single, py1 As Single, col As Color)
-        If v <= 0 Then Return
-        Dim h As Single = CSng(v / topV * (py1 - py0))
-        h = Math.Max(h, 3.0F)
-        Using p As GraphicsPath = DrawUtil.TopRound(New RectangleF(x, py1 - h, w, h), 4.0F),
-              br As New SolidBrush(col)
-            g.FillPath(br, p)
-        End Using
-    End Sub
-
-    Private Sub DrawTooltip(g As Graphics, f As Font, i As Integer, cx As Single, groupW As Single, py0 As Single)
-        Dim l1 As String = labels(i)
-        Dim l2 As String = nameA & ": " & a(i).ToString("0")
-        Dim l3 As String = nameB & ": " & b(i).ToString("0")
-        Dim w As Single = Math.Max(g.MeasureString(l2, f).Width, Math.Max(g.MeasureString(l3, f).Width, g.MeasureString(l1, f).Width)) + 20.0F
-        Dim h As Single = 62.0F
-        Dim x As Single = cx + groupW / 2.0F + 4.0F
-        If x + w > Width - 2.0F Then x = cx - groupW / 2.0F - 4.0F - w
-        If x < 2.0F Then x = 2.0F
-        Dim y As Single = py0 + 2.0F
-        Using p As GraphicsPath = DrawUtil.RoundRect(New RectangleF(x, y, w, h), 6.0F),
-              brBox As New SolidBrush(Color.FromArgb(35, 45, 56)),
-              brWhite As New SolidBrush(Color.White),
-              brSoft As New SolidBrush(Color.FromArgb(190, 200, 210))
-            g.FillPath(brBox, p)
-            g.DrawString(l1, f, brSoft, x + 10.0F, y + 6.0F)
-            g.DrawString(l2, f, brWhite, x + 10.0F, y + 24.0F)
-            g.DrawString(l3, f, brWhite, x + 10.0F, y + 42.0F)
-        End Using
+    Public Sub SetData(aktif As Integer, tempo7 As Integer, stokHabis As Integer,
+                       bLeft As String, bTitle As String, bSub As String, isAlert As Boolean)
+        m1Val = aktif
+        m2Val = tempo7
+        m3Val = stokHabis
+        bannerLeft = bLeft
+        bannerRightTitle = bTitle
+        bannerRightSub = bSub
+        bannerAlert = isAlert
+        animProg = 0.0F
+        animTimer.Start()
+        Invalidate()
     End Sub
 
     Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
-        MyBase.OnMouseMove(e)
-        Dim idx As Integer = -1
-        If labels.Length > 0 Then
-            Dim px0 As Single = 30.0F
-            Dim px1 As Single = Width - 4.0F
-            If e.X >= px0 AndAlso e.X <= px1 Then
-                idx = Math.Min(labels.Length - 1, CInt(Math.Floor((e.X - px0) / ((px1 - px0) / labels.Length))))
-            End If
-        End If
-        If idx <> hover Then
-            hover = idx
+        Dim inside As Boolean = bannerRect.Contains(e.Location)
+        If inside <> hoverBanner Then
+            hoverBanner = inside
+            Cursor = If(inside, Cursors.Hand, Cursors.Default)
             Invalidate()
         End If
+        MyBase.OnMouseMove(e)
     End Sub
 
     Protected Overrides Sub OnMouseLeave(e As EventArgs)
-        MyBase.OnMouseLeave(e)
-        If hover <> -1 Then
-            hover = -1
+        If hoverBanner Then
+            hoverBanner = False
+            Cursor = Cursors.Default
             Invalidate()
+        End If
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseClick(e As MouseEventArgs)
+        If bannerRect.Contains(e.Location) Then
+            RaiseEvent BannerClicked(Me, EventArgs.Empty)
+        End If
+        MyBase.OnMouseClick(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        DrawUtil.Setup(g)
+        g.Clear(Color.White)
+
+        Dim eased As Single = DrawUtil.EaseOut(animProg)
+        Dim gap As Single = 12.0F
+        Dim tileW As Single = (Width - gap * 2.0F) / 3.0F
+        Dim tileH As Single = Math.Max(68.0F, Height * 0.48F)
+        Dim labels() As String = {"Buku Dipinjam", "Tempo 7 Hari", "Stok Habis"}
+        Dim vals() As Integer = {m1Val, m2Val, m3Val}
+
+        Using fNum As New Font("Segoe UI", 16.0F, FontStyle.Bold),
+              fLbl As New Font("Segoe UI", 8.5F),
+              brTile As New SolidBrush(DrawUtil.SoftIce),
+              brNum As New SolidBrush(DrawUtil.Navy),
+              brRed As New SolidBrush(DrawUtil.Coral),
+              brLbl As New SolidBrush(Theme.TextMuted),
+              sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+            For i As Integer = 0 To 2
+                Dim rx As Single = i * (tileW + gap)
+                Dim r As New RectangleF(rx, 4.0F, tileW, tileH)
+                Using tp As GraphicsPath = DrawUtil.RoundRect(r, 12.0F)
+                    g.FillPath(brTile, tp)
+                End Using
+                Dim n As Integer = CInt(Math.Round(vals(i) * eased))
+                Dim bNum As Brush = If(i = 2 AndAlso vals(i) > 0, brRed, brNum)
+                g.DrawString(n.ToString("N0", Idn), fNum, bNum, New RectangleF(rx, 10.0F, tileW, tileH * 0.55F), sfC)
+                g.DrawString(labels(i), fLbl, brLbl, New RectangleF(rx, 6.0F + tileH * 0.56F, tileW, tileH * 0.36F), sfC)
+            Next
+        End Using
+
+        ' Banner bawah dengan aksen Coral Red di kiri (persis Today's WOD di referensi)
+        Dim by As Single = tileH + 16.0F
+        Dim bh As Single = Math.Max(54.0F, Height - by - 4.0F)
+        bannerRect = New RectangleF(0.0F, by, Width - 1.0F, bh)
+        Dim barColor As Color = If(bannerAlert, DrawUtil.Coral, DrawUtil.Navy)
+
+        Using bp As GraphicsPath = DrawUtil.RoundRect(bannerRect, 12.0F),
+              bg As New SolidBrush(If(hoverBanner, Color.FromArgb(238, 243, 255), DrawUtil.SoftIce))
+            g.FillPath(bg, bp)
+        End Using
+        Using stripe As GraphicsPath = DrawUtil.RoundRect(New RectangleF(0.0F, by, 7.0F, bh), 4.0F),
+              sBr As New SolidBrush(barColor)
+            g.FillPath(sBr, stripe)
+        End Using
+
+        Using fLeft As New Font("Segoe UI", 10.0F, FontStyle.Bold),
+              fRight As New Font("Segoe UI", 12.0F, FontStyle.Bold),
+              fSub As New Font("Segoe UI", 8.5F),
+              brDark As New SolidBrush(Theme.TextDark),
+              brAcc As New SolidBrush(barColor),
+              brMuted As New SolidBrush(Theme.TextMuted),
+              sfMidL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center},
+              sfR As New StringFormat With {.Alignment = StringAlignment.Far, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
+            g.DrawString(bannerLeft, fLeft, brDark, New RectangleF(20.0F, by, Width * 0.42F, bh), sfMidL)
+            g.DrawString(bannerRightTitle, fRight, brAcc, New RectangleF(Width * 0.42F, by + 6.0F, Width * 0.54F, bh * 0.5F), sfR)
+            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(Width * 0.42F, by + bh * 0.5F, Width * 0.54F, bh * 0.42F), sfR)
+        End Using
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
+    End Sub
+
+End Class
+
+''' <summary>Grafik batang 2 seri beranimasi (Royal Navy &amp; Coral Red) dengan hover tooltip.</summary>
+Friend Class BarChart
+    Inherits Control
+
+    Private ReadOnly legendA As String
+    Private ReadOnly legendB As String
+    Private labels As String() = Array.Empty(Of String)()
+    Private serA As Double() = Array.Empty(Of Double)()
+    Private serB As Double() = Array.Empty(Of Double)()
+    Private hoverIdx As Integer = -1
+    Private animProg As Single = 1.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
+
+    Public Sub New(nameA As String, nameB As String)
+        legendA = nameA
+        legendB = nameB
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        Dock = DockStyle.Fill
+        BackColor = Color.White
+        AddHandler animTimer.Tick,
+            Sub(s, e)
+                animProg += 0.04F
+                If animProg >= 1.0F Then
+                    animProg = 1.0F
+                    animTimer.Stop()
+                End If
+                Invalidate()
+            End Sub
+    End Sub
+
+    Public Sub SetData(xLabels As String(), a As Double(), b As Double())
+        labels = xLabels
+        serA = a
+        serB = b
+        animProg = 0.0F
+        animTimer.Start()
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        If labels.Length > 0 Then
+            Dim leftPad As Single = 32.0F
+            Dim plotW As Single = Math.Max(1.0F, Width - leftPad - 8.0F)
+            Dim groupW As Single = plotW / labels.Length
+            Dim idx As Integer = CInt(Math.Floor((e.X - leftPad) / groupW))
+            If idx < 0 OrElse idx >= labels.Length Then idx = -1
+            If idx <> hoverIdx Then
+                hoverIdx = idx
+                Invalidate()
+            End If
+        End If
+        MyBase.OnMouseMove(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        If hoverIdx <> -1 Then
+            hoverIdx = -1
+            Invalidate()
+        End If
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        DrawUtil.Setup(g)
+        g.Clear(Color.White)
+
+        ' Legend
+        Using fLeg As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+              brA As New SolidBrush(DrawUtil.Navy),
+              brB As New SolidBrush(DrawUtil.Coral),
+              brTxt As New SolidBrush(Theme.TextMuted)
+            Dim x As Single = 2.0F
+            Using p1 As GraphicsPath = DrawUtil.RoundRect(New RectangleF(x, 3.0F, 12.0F, 12.0F), 3.0F)
+                g.FillPath(brA, p1)
+            End Using
+            g.DrawString(legendA, fLeg, brTxt, x + 17.0F, 1.0F)
+            x += 105.0F
+            Using p2 As GraphicsPath = DrawUtil.RoundRect(New RectangleF(x, 3.0F, 12.0F, 12.0F), 3.0F)
+                g.FillPath(brB, p2)
+            End Using
+            g.DrawString(legendB, fLeg, brTxt, x + 17.0F, 1.0F)
+        End Using
+
+        If labels.Length = 0 Then Return
+
+        Dim leftPad As Single = 32.0F
+        Dim topPad As Single = 26.0F
+        Dim bottomPad As Single = 24.0F
+        Dim plotW As Single = Width - leftPad - 8.0F
+        Dim plotH As Single = Height - topPad - bottomPad
+        If plotW <= 20 OrElse plotH <= 20 Then Return
+
+        Dim maxV As Double = 1.0
+        For Each v As Double In serA
+            If v > maxV Then maxV = v
+        Next
+        For Each v As Double In serB
+            If v > maxV Then maxV = v
+        Next
+        Dim yMax As Integer = Math.Max(4, CInt(Math.Ceiling(maxV / 4.0) * 4))
+
+        Using penGrid As New Pen(DrawUtil.GridColor, 1.0F),
+              brLbl As New SolidBrush(Theme.TextMuted),
+              fAxis As New Font("Segoe UI", 8.0F),
+              sfR As New StringFormat With {.Alignment = StringAlignment.Far}
+            For stepIdx As Integer = 0 To 4
+                Dim val As Integer = CInt(yMax * stepIdx / 4.0)
+                Dim y As Single = topPad + plotH - (plotH * stepIdx / 4.0F)
+                g.DrawLine(penGrid, leftPad, y, leftPad + plotW, y)
+                g.DrawString(val.ToString(), fAxis, brLbl, New RectangleF(0.0F, y - 7.0F, leftPad - 6.0F, 14.0F), sfR)
+            Next
+        End Using
+
+        Dim eased As Single = DrawUtil.EaseOut(animProg)
+        Dim groupW As Single = plotW / labels.Length
+        Dim barW As Single = Math.Min(18.0F, Math.Max(8.0F, groupW * 0.28F))
+        Dim gap As Single = 4.0F
+
+        Using brA As New SolidBrush(DrawUtil.Navy),
+              brB As New SolidBrush(DrawUtil.Coral),
+              brHi As New SolidBrush(Color.FromArgb(242, 245, 253)),
+              brLbl As New SolidBrush(Theme.TextMuted),
+              fAxis As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+              sfC As New StringFormat With {.Alignment = StringAlignment.Center}
+            For i As Integer = 0 To labels.Length - 1
+                Dim gx As Single = leftPad + i * groupW
+                If i = hoverIdx Then
+                    Using hp As GraphicsPath = DrawUtil.RoundRect(New RectangleF(gx + 2.0F, topPad - 2.0F, groupW - 4.0F, plotH + 4.0F), 8.0F)
+                        g.FillPath(brHi, hp)
+                    End Using
+                End If
+                Dim cx As Single = gx + groupW / 2.0F
+                Dim ha As Single = CSng((serA(i) / yMax) * plotH * eased)
+                Dim hb As Single = CSng((serB(i) / yMax) * plotH * eased)
+                If ha > 1.0F Then
+                    Using p As GraphicsPath = DrawUtil.TopRound(New RectangleF(cx - barW - gap / 2.0F, topPad + plotH - ha, barW, ha), 6.0F)
+                        g.FillPath(brA, p)
+                    End Using
+                End If
+                If hb > 1.0F Then
+                    Using p As GraphicsPath = DrawUtil.TopRound(New RectangleF(cx + gap / 2.0F, topPad + plotH - hb, barW, hb), 6.0F)
+                        g.FillPath(brB, p)
+                    End Using
+                End If
+                g.DrawString(labels(i), fAxis, brLbl, New RectangleF(gx, topPad + plotH + 5.0F, groupW, 18.0F), sfC)
+            Next
+        End Using
+
+        ' Tooltip hover
+        If hoverIdx >= 0 AndAlso hoverIdx < labels.Length Then
+            Dim tipText As String = $"{labels(hoverIdx)}: {CInt(serA(hoverIdx))} pinjam, {CInt(serB(hoverIdx))} kembali"
+            Using fTip As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                  brBg As New SolidBrush(DrawUtil.Navy),
+                  brW As New SolidBrush(Color.White)
+                Dim sz As SizeF = g.MeasureString(tipText, fTip)
+                Dim tx As Single = Math.Min(Width - sz.Width - 18.0F, Math.Max(leftPad, leftPad + hoverIdx * groupW))
+                Dim rTip As New RectangleF(tx, 0.0F, sz.Width + 14.0F, 22.0F)
+                Using tp As GraphicsPath = DrawUtil.RoundRect(rTip, 6.0F)
+                    g.FillPath(brBg, tp)
+                End Using
+                g.DrawString(tipText, fTip, brW, tx + 7.0F, 3.0F)
+            End Using
         End If
     End Sub
 
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
+    End Sub
+
 End Class
 
-''' <summary>Donat tiga segmen dengan legenda di sampingnya.</summary>
+''' <summary>Donut chart beranimasi (Royal Navy, Soft Coral, Coral Red) dengan legenda di sisi kiri.</summary>
 Friend Class DonutChart
     Inherits Control
 
-    Private ReadOnly names As String() = New String() {"Dikembalikan", "Dipinjam", "Terlambat"}
-    Private values As Integer() = New Integer() {0, 0, 0}
+    Private Shared ReadOnly Idn As New CultureInfo("id-ID")
+    Private vKembali As Integer
+    Private vPinjam As Integer
+    Private vTelat As Integer
+    Private animProg As Single = 1.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
 
     Public Sub New()
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
-        BackColor = Color.White
         Dock = DockStyle.Fill
+        BackColor = Color.White
+        AddHandler animTimer.Tick,
+            Sub(s, e)
+                animProg += 0.038F
+                If animProg >= 1.0F Then
+                    animProg = 1.0F
+                    animTimer.Stop()
+                End If
+                Invalidate()
+            End Sub
     End Sub
 
     Public Sub SetData(kembali As Integer, dipinjam As Integer, terlambat As Integer)
-        values = New Integer() {kembali, dipinjam, terlambat}
+        vKembali = kembali
+        vPinjam = dipinjam
+        vTelat = terlambat
+        animProg = 0.0F
+        animTimer.Start()
         Invalidate()
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
         DrawUtil.Setup(g)
-        g.Clear(BackColor)
+        g.Clear(Color.White)
 
-        Dim cols As Color() = New Color() {DrawUtil.ColAqua, DrawUtil.ColBlue, DrawUtil.ColRed}
-        Dim total As Integer = values(0) + values(1) + values(2)
-        Dim dia As Single = Math.Max(60.0F, Math.Min(Height - 8.0F, 150.0F))
-        Dim legendW As Single = 150.0F
-        Dim contentW As Single = dia + 22.0F + legendW
-        Dim x0 As Single = Math.Max(0.0F, (Width - contentW) / 2.0F)
-        Dim y0 As Single = (Height - dia) / 2.0F
-        Dim pw As Single = dia * 0.14F
+        Dim total As Integer = vKembali + vPinjam + vTelat
+        Dim eased As Single = DrawUtil.EaseOut(animProg)
+        Dim legW As Single = Math.Min(175.0F, Width * 0.44F)
+        Dim availW As Single = Width - legW - 12.0F
+        Dim size As Single = Math.Min(availW, Height - 12.0F)
+        If size < 60.0F Then Return
 
-        Dim rc As New RectangleF(x0 + pw / 2.0F, y0 + pw / 2.0F, dia - pw, dia - pw)
+        Dim dx As Single = legW + (availW - size) / 2.0F
+        Dim dy As Single = (Height - size) / 2.0F
+        Dim thick As Single = Math.Max(16.0F, size * 0.21F)
+        Dim ring As New RectangleF(dx + thick / 2.0F, dy + thick / 2.0F, size - thick, size - thick)
 
-        Using fBig As New Font("Segoe UI", 17.0F, FontStyle.Bold),
-              fSmall As New Font("Segoe UI", 8.5F),
+        ' Ring track
+        Using pTrack As New Pen(DrawUtil.SoftIce, thick)
+            g.DrawArc(pTrack, ring, 0.0F, 360.0F)
+        End Using
+
+        If total > 0 Then
+            Dim vals() As Integer = {vKembali, vPinjam, vTelat}
+            Dim cols() As Color = {DrawUtil.Navy, DrawUtil.SoftCoral, DrawUtil.Coral}
+            Dim angle As Single = -90.0F
+            For i As Integer = 0 To 2
+                If vals(i) <= 0 Then Continue For
+                Dim sweep As Single = CSng(vals(i) / total * 360.0 * eased)
+                Using pen As New Pen(cols(i), thick)
+                    g.DrawArc(pen, ring, angle, sweep)
+                End Using
+                angle += sweep
+            Next
+        End If
+
+        ' Angka total di tengah donut
+        Using fNum As New Font("Segoe UI", 17.0F, FontStyle.Bold),
+              fSub As New Font("Segoe UI", 8.5F),
               brDark As New SolidBrush(Theme.TextDark),
               brMuted As New SolidBrush(Theme.TextMuted),
-              brSec As New SolidBrush(Theme.TextDark),
-              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-
-            If total = 0 Then
-                Using pen As New Pen(DrawUtil.GridColor, pw)
-                    g.DrawEllipse(pen, rc)
-                End Using
-            Else
-                Dim start As Single = -90.0F
-                Dim nonZero As Integer = 0
-                For Each v As Integer In values
-                    If v > 0 Then nonZero += 1
-                Next
-                Dim gap As Single = If(nonZero > 1, 2.0F, 0.0F)
-                For i As Integer = 0 To 2
-                    If values(i) <= 0 Then Continue For
-                    Dim sweep As Single = CSng(values(i) / total * 360.0)
-                    Using pen As New Pen(cols(i), pw)
-                        pen.StartCap = LineCap.Flat
-                        pen.EndCap = LineCap.Flat
-                        g.DrawArc(pen, rc, start + gap / 2.0F, Math.Max(0.5F, sweep - gap))
-                    End Using
-                    start += sweep
-                Next
-            End If
-
-            g.DrawString(total.ToString(), fBig, brDark, New RectangleF(x0, y0 + dia / 2.0F - 16.0F, dia, 24.0F), sfCenter)
-            g.DrawString("transaksi", fSmall, brMuted, New RectangleF(x0, y0 + dia / 2.0F + 6.0F, dia, 16.0F), sfCenter)
-
-            Dim rowStep As Single = Theme.BaseFont.GetHeight(g) + fSmall.GetHeight(g) + 12.0F
-            Dim ly As Single = (Height - 3 * rowStep) / 2.0F
-            Dim lx As Single = x0 + dia + 22.0F
-            For i As Integer = 0 To 2
-                Using br As New SolidBrush(cols(i))
-                    g.FillRectangle(br, lx, ly + 5.0F, 10.0F, 10.0F)
-                End Using
-                Dim pct As String = If(total > 0, " (" & Math.Round(values(i) / total * 100.0).ToString("0") & "%)", "")
-                g.DrawString(names(i), Theme.BaseFont, brSec, lx + 16.0F, ly)
-                g.DrawString(values(i).ToString() & pct, fSmall, brMuted, lx + 16.0F, ly + Theme.BaseFont.GetHeight(g) + 1.0F)
-                ly += rowStep
-            Next
+              sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+            Dim dispTot As Integer = CInt(Math.Round(total * eased))
+            g.DrawString(dispTot.ToString("N0", Idn), fNum, brDark, New RectangleF(dx, dy + size * 0.34F, size, 28.0F), sf)
+            g.DrawString("transaksi", fSub, brMuted, New RectangleF(dx, dy + size * 0.56F, size, 18.0F), sf)
         End Using
-    End Sub
 
-End Class
-
-''' <summary>Daftar batang horizontal (peringkat).</summary>
-Friend Class HBarList
-    Inherits Control
-
-    Private items As New List(Of KeyValuePair(Of String, Integer))()
-    Private ReadOnly emptyText As String
-
-    Public Sub New(emptyText As String)
-        Me.emptyText = emptyText
-        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
-                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
-        BackColor = Color.White
-        Dock = DockStyle.Fill
-    End Sub
-
-    Public Sub SetData(data As List(Of KeyValuePair(Of String, Integer)))
-        items = data
-        Invalidate()
-    End Sub
-
-    Protected Overrides Sub OnPaint(e As PaintEventArgs)
-        Dim g As Graphics = e.Graphics
-        DrawUtil.Setup(g)
-        g.Clear(BackColor)
-
-        Using brMuted As New SolidBrush(Theme.TextMuted),
+        ' Legenda di kiri (persis referensi)
+        Dim items As (String, Integer, Color)() = {
+            ("Dikembalikan", vKembali, DrawUtil.Navy),
+            ("Sedang dipinjam", vPinjam, DrawUtil.SoftCoral),
+            ("Terlambat", vTelat, DrawUtil.Coral)
+        }
+        Dim ly As Single = (Height - items.Length * 44.0F) / 2.0F + 4.0F
+        Using fLbl As New Font("Segoe UI", 9.0F, FontStyle.Bold),
+              fPct As New Font("Segoe UI", 8.5F),
               brDark As New SolidBrush(Theme.TextDark),
-              brTrack As New SolidBrush(Color.FromArgb(238, 241, 243)),
-              brFill As New SolidBrush(DrawUtil.ColBlue),
-              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
-              sfName As New StringFormat With {.Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap, .LineAlignment = StringAlignment.Center},
-              sfRight As New StringFormat With {.Alignment = StringAlignment.Far, .LineAlignment = StringAlignment.Center}
-
-            If items.Count = 0 Then
-                g.DrawString(emptyText, Theme.BaseFont, brMuted, New RectangleF(0.0F, 0.0F, Width, Height), sfCenter)
-                Return
-            End If
-
-            Dim maxV As Integer = 1
-            For Each kv As KeyValuePair(Of String, Integer) In items
-                maxV = Math.Max(maxV, kv.Value)
-            Next
-
-            Dim rowH As Single = Math.Min(34.0F, CSng(Height) / Math.Max(1, items.Count))
-            Dim nameW As Single = Math.Min(150.0F, Width * 0.36F)
-            Dim valW As Single = 30.0F
-            Dim trackX As Single = nameW + 8.0F
-            Dim trackW As Single = Width - trackX - valW - 6.0F
-            Dim y As Single = 0.0F
-            For Each kv As KeyValuePair(Of String, Integer) In items
-                g.DrawString(kv.Key, Theme.BaseFont, brDark, New RectangleF(0.0F, y, nameW, rowH), sfName)
-                If trackW > 10.0F Then
-                    Using pTrack As GraphicsPath = DrawUtil.RoundRect(New RectangleF(trackX, y + rowH / 2.0F - 5.0F, trackW, 10.0F), 4.0F)
-                        g.FillPath(brTrack, pTrack)
-                    End Using
-                    Dim fw As Single = Math.Max(8.0F, trackW * kv.Value / maxV)
-                    Using pFill As GraphicsPath = DrawUtil.RoundRect(New RectangleF(trackX, y + rowH / 2.0F - 5.0F, fw, 10.0F), 4.0F)
-                        g.FillPath(brFill, pFill)
-                    End Using
-                End If
-                g.DrawString(kv.Value.ToString(), Theme.BaseFont, brMuted, New RectangleF(Width - valW, y, valW, rowH), sfRight)
-                y += rowH
+              brMuted As New SolidBrush(Theme.TextMuted)
+            For Each it In items
+                Using bp As GraphicsPath = DrawUtil.RoundRect(New RectangleF(2.0F, ly + 4.0F, 12.0F, 12.0F), 3.0F),
+                      brDot As New SolidBrush(it.Item3)
+                    g.FillPath(brDot, bp)
+                End Using
+                Dim pct As Integer = If(total > 0, CInt(Math.Round(it.Item2 * 100.0 / total)), 0)
+                g.DrawString(it.Item1, fLbl, brDark, 20.0F, ly)
+                g.DrawString($"{pct}% ({it.Item2} buku)", fPct, brMuted, 20.0F, ly + 17.0F)
+                ly += 44.0F
             Next
         End Using
     End Sub
 
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
+    End Sub
+
 End Class
 
-Friend Class AttnItem
-    Public Property Kind As Tone = Tone.Netral
-    Public Property Badge As String = ""
-    Public Property Text As String = ""
+Friend Class TopBookItem
+    Public Property Judul As String = ""
+    Public Property Pengarang As String = ""
+    Public Property Jumlah As Integer = 0
 End Class
 
-''' <summary>Daftar "perlu perhatian": lencana berwarna + keterangan.</summary>
-Friend Class AttentionList
+''' <summary>
+''' Widget "Top 3 Buku Terpopuler" dengan 3 kartu vertikal berwarna (Coral Red, Royal Navy, Soft Coral)
+''' persis gaya "Top Performer" di kanan bawah referensi.
+''' </summary>
+Friend Class TopBooksControl
     Inherits Control
 
-    Private items As New List(Of AttnItem)()
+    Private items As New List(Of TopBookItem)()
+    Private hoverIdx As Integer = -1
+    Private animProg As Single = 1.0F
+    Private ReadOnly animTimer As New System.Windows.Forms.Timer With {.Interval = 16}
 
     Public Sub New()
         SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
                  ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
-        BackColor = Color.White
         Dock = DockStyle.Fill
+        BackColor = Color.White
+        AddHandler animTimer.Tick,
+            Sub(s, e)
+                animProg += 0.045F
+                If animProg >= 1.0F Then
+                    animProg = 1.0F
+                    animTimer.Stop()
+                End If
+                Invalidate()
+            End Sub
     End Sub
 
-    Public Sub SetData(data As List(Of AttnItem))
-        items = data
+    Public Sub SetData(list As List(Of TopBookItem))
+        items = list
+        animProg = 0.0F
+        animTimer.Start()
         Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        Dim gap As Single = 12.0F
+        Dim w As Single = (Width - gap * 2.0F) / 3.0F
+        Dim idx As Integer = CInt(Math.Floor(e.X / (w + gap)))
+        If idx < 0 OrElse idx >= Math.Min(3, items.Count) Then idx = -1
+        If idx <> hoverIdx Then
+            hoverIdx = idx
+            Invalidate()
+        End If
+        MyBase.OnMouseMove(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        If hoverIdx <> -1 Then
+            hoverIdx = -1
+            Invalidate()
+        End If
+        MyBase.OnMouseLeave(e)
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
         DrawUtil.Setup(g)
-        g.Clear(BackColor)
+        g.Clear(Color.White)
 
-        Using fBadge As New Font("Segoe UI", 8.5F, FontStyle.Bold),
-              brDark As New SolidBrush(Theme.TextDark),
-              brOk As New SolidBrush(DrawUtil.ToneColor(Tone.Sukses)),
-              brMuted As New SolidBrush(Theme.TextMuted),
-              sfName As New StringFormat With {.Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap, .LineAlignment = StringAlignment.Center},
-              fIcon As New Font("Segoe MDL2 Assets", 26.0F),
-              sfMsg As New StringFormat With {.Alignment = StringAlignment.Center},
-              sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+        If items.Count = 0 Then
+            Using br As New SolidBrush(Theme.TextMuted),
+                  sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                g.DrawString("Belum ada peminjaman bulan ini", Theme.BaseFont, br, ClientRectangle, sf)
+            End Using
+            Return
+        End If
 
-            If items.Count = 0 Then
-                g.DrawString(ChrW(&HE73E), fIcon, brOk, New RectangleF(0.0F, Height / 2.0F - 44.0F, Width, 40.0F), sfCenter)
-                g.DrawString("Semua aman" & vbCrLf & "Tidak ada buku terlambat atau stok menipis.", Theme.BaseFont, brMuted,
-                             New RectangleF(0.0F, Height / 2.0F - 4.0F, Width, 50.0F), sfMsg)
-                Return
-            End If
+        Dim cardColors() As Color = {DrawUtil.Coral, DrawUtil.Navy, DrawUtil.SoftCoral}
+        Dim rankLabels() As String = {"#1 Terpopuler", "#2 Favorit", "#3 Pilihan"}
+        Dim gap As Single = 12.0F
+        Dim count As Integer = Math.Min(3, items.Count)
+        Dim cardW As Single = (Width - gap * 2.0F) / 3.0F
+        Dim cardH As Single = Math.Max(120.0F, Height - 10.0F)
 
-            Dim rowH As Single = Math.Min(32.0F, CSng(Height) / Math.Max(1, items.Count))
-            Dim y As Single = 0.0F
-            For Each it As AttnItem In items
-                Dim bg As Color
-                Dim fg As Color
-                Select Case it.Kind
-                    Case Tone.Bahaya
-                        bg = Color.FromArgb(253, 236, 238)
-                        fg = Color.FromArgb(176, 42, 55)
-                    Case Tone.Peringatan
-                        bg = Color.FromArgb(255, 243, 214)
-                        fg = Color.FromArgb(150, 95, 0)
-                    Case Else
-                        bg = Color.FromArgb(238, 241, 243)
-                        fg = Color.FromArgb(90, 98, 105)
-                End Select
+        For i As Integer = 0 To count - 1
+            Dim item As TopBookItem = items(i)
+            Dim delay As Single = i * 0.14F
+            Dim localT As Single = DrawUtil.EaseOut((animProg - delay) / Math.Max(0.2F, 1.0F - delay))
+            Dim slideY As Single = (1.0F - localT) * 22.0F
+            Dim liftY As Single = If(i = hoverIdx, -3.0F, 0.0F)
+            Dim cx As Single = i * (cardW + gap)
+            Dim cy As Single = 6.0F + slideY + liftY
+            Dim rect As New RectangleF(cx, cy, cardW, cardH - 6.0F)
 
-                Dim bw As Single = g.MeasureString(it.Badge, fBadge).Width + 14.0F
-                Using p As GraphicsPath = DrawUtil.RoundRect(New RectangleF(0.0F, y + rowH / 2.0F - 10.0F, bw, 20.0F), 6.0F),
-                      brBg As New SolidBrush(bg),
-                      brFg As New SolidBrush(fg)
-                    g.FillPath(brBg, p)
-                    g.DrawString(it.Badge, fBadge, brFg, New RectangleF(0.0F, y + rowH / 2.0F - 10.0F, bw, 20.0F), sfCenter)
+            ' Card fill + subtle shadow
+            Using shP As GraphicsPath = DrawUtil.RoundRect(New RectangleF(cx + 2.0F, cy + 5.0F, cardW - 4.0F, cardH - 6.0F), 16.0F),
+                  shBr As New SolidBrush(Color.FromArgb(32, cardColors(i)))
+                g.FillPath(shBr, shP)
+            End Using
+            Using cp As GraphicsPath = DrawUtil.RoundRect(rect, 16.0F),
+                  bg As New LinearGradientBrush(rect, ControlPaint.Light(cardColors(i), 0.06F), cardColors(i), 135.0F)
+                g.FillPath(bg, cp)
+            End Using
+
+            ' Watermark ikon buku di kanan atas
+            Using fWm As New Font("Segoe MDL2 Assets", 24.0F),
+                  brWm As New SolidBrush(Color.FromArgb(40, 255, 255, 255))
+                g.DrawString(ChrW(&HE82D), fWm, brWm, cx + cardW - 40.0F, cy + 8.0F)
+            End Using
+
+            ' Badge lingkaran ikon di atas tengah
+            Dim avSize As Single = 36.0F
+            Dim avRect As New RectangleF(cx + (cardW - avSize) / 2.0F, cy + 14.0F, avSize, avSize)
+            Using brAv As New SolidBrush(Color.FromArgb(55, 255, 255, 255)),
+                  fRk As New Font("Segoe UI", 11.0F, FontStyle.Bold),
+                  brW As New SolidBrush(Color.White),
+                  sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                g.FillEllipse(brAv, avRect)
+                g.DrawString("#" & (i + 1), fRk, brW, avRect, sfC)
+            End Using
+
+            ' Judul + Pengarang + Pill Badge bawah
+            Using fTitle As New Font("Segoe UI", 9.5F, FontStyle.Bold),
+                  fAuth As New Font("Segoe UI", 8.0F),
+                  fPill As New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                  brW As New SolidBrush(Color.White),
+                  brSoft As New SolidBrush(Color.FromArgb(225, 255, 255, 255)),
+                  sfTitle As New StringFormat With {.Alignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter},
+                  sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                g.DrawString(item.Judul, fTitle, brW, New RectangleF(cx + 8.0F, cy + 56.0F, cardW - 16.0F, 36.0F), sfTitle)
+                g.DrawString(item.Pengarang, fAuth, brSoft, New RectangleF(cx + 8.0F, cy + 92.0F, cardW - 16.0F, 18.0F), sfTitle)
+
+                Dim pillRect As New RectangleF(cx + 12.0F, cy + rect.Height - 36.0F, cardW - 24.0F, 26.0F)
+                Using pp As GraphicsPath = DrawUtil.RoundRect(pillRect, 9.0F),
+                      brPill As New SolidBrush(Color.FromArgb(58, 255, 255, 255))
+                    g.FillPath(brPill, pp)
                 End Using
-                g.DrawString(it.Text, Theme.BaseFont, brDark, New RectangleF(bw + 10.0F, y, Width - bw - 10.0F, rowH), sfName)
-                y += rowH
-            Next
-        End Using
+                g.DrawString($"{item.Jumlah}x dipinjam • {rankLabels(i).Split(" "c)(0)}", fPill, brW, pillRect, sfC)
+            End Using
+        Next
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            animTimer.Stop()
+            animTimer.Dispose()
+        End If
+        MyBase.Dispose(disposing)
     End Sub
 
 End Class

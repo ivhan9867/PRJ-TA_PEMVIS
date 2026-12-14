@@ -29,14 +29,15 @@ Public Class FormLogin
             Sub(s, e)
                 Dim g As Graphics = e.Graphics
                 g.SmoothingMode = SmoothingMode.AntiAlias
-                Using br As New LinearGradientBrush(left.ClientRectangle, Theme.Teal, Theme.SidebarBack, 135.0F)
+                Using br As New LinearGradientBrush(left.ClientRectangle, Color.FromArgb(24, 68, 156), Theme.SidebarBack, 135.0F)
                     g.FillRectangle(br, left.ClientRectangle)
                 End Using
-                ' Ornamen lingkaran lembut + glow belakang ilustrasi vektor
+                ' Ornamen lingkaran lembut + aksen Coral Red + glow belakang ilustrasi vektor
                 Using cBr As New SolidBrush(Color.FromArgb(20, 255, 255, 255)),
-                      glowBr As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
+                      coralOrb As New SolidBrush(Color.FromArgb(55, Theme.Coral)),
+                      glowBr As New SolidBrush(Color.FromArgb(28, 255, 255, 255))
                     g.FillEllipse(cBr, -60, -60, 210, 210)
-                    g.FillEllipse(cBr, 230, 320, 230, 230)
+                    g.FillEllipse(coralOrb, 260, 340, 170, 170)
                     g.FillEllipse(glowBr, 45, 118, 300, 235)
                 End Using
             End Sub
@@ -89,6 +90,7 @@ Public Class FormLogin
         AcceptButton = btnLogin
         AddHandler chkShow.CheckedChanged, Sub(s, e) txtPassword.UseSystemPasswordChar = Not chkShow.Checked
         AddHandler btnLogin.Click, Sub(s, e) ProsesLogin()
+        Theme.FadeInForm(Me)
     End Sub
 
     Private Sub ProsesLogin()

@@ -1,3 +1,5 @@
+Imports System.Drawing.Drawing2D
+Imports System.Drawing.Text
 Imports System.Globalization
 
 Public Class MenuUtama
@@ -9,41 +11,44 @@ Public Class MenuUtama
     Private ReadOnly content As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.PageBack}
     Private ReadOnly menuFlow As New FlowLayoutPanel With {
         .Dock = DockStyle.Fill, .FlowDirection = FlowDirection.TopDown,
-        .WrapContents = False, .AutoScroll = True, .BackColor = Theme.SidebarBack}
+        .WrapContents = False, .AutoScroll = True, .BackColor = Theme.SidebarBack,
+        .Padding = New Padding(0, 4, 0, 8)}
     Private ReadOnly items As New List(Of SideItem)()
     Private ReadOnly titles As New List(Of Label)()
     Private ReadOnly tip As New ToolTip()
-    Private ReadOnly lblDate As New Label With {.AutoSize = True, .ForeColor = Theme.TextMuted, .Font = Theme.BaseFont}
+    Private ReadOnly lblWelcome As New Label With {.AutoSize = True, .ForeColor = Theme.TextDark, .Font = New Font("Segoe UI", 12.0F, FontStyle.Bold)}
+    Private ReadOnly lblDate As New Label With {.AutoSize = True, .ForeColor = Theme.TextMuted, .Font = New Font("Segoe UI", 8.5F)}
     Private ReadOnly btnToggle As New Button With {
         .Text = ChrW(&HE700), .Font = Theme.IconFont,
-        .FlatStyle = FlatStyle.Flat, .BackColor = Color.White, .ForeColor = Theme.TextDark,
-        .Size = New Size(40, 36), .Cursor = Cursors.Hand}
+        .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.SidebarBack,
+        .Size = New Size(38, 38), .Cursor = Cursors.Hand}
     Private ReadOnly btnBell As New Button With {
-        .FlatStyle = FlatStyle.Flat, .BackColor = Color.White, .ForeColor = Theme.TextDark,
-        .Font = Theme.BoldFont, .AutoSize = True, .Cursor = Cursors.Hand}
+        .FlatStyle = FlatStyle.Flat, .BackColor = Color.FromArgb(244, 246, 251), .ForeColor = Theme.TextDark,
+        .Font = Theme.BoldFont, .AutoSize = True, .Cursor = Cursors.Hand, .Height = 36}
     Private ReadOnly btnProfile As New Button With {
-        .FlatStyle = FlatStyle.Flat, .BackColor = Color.White, .ForeColor = Theme.TextDark,
-        .Font = Theme.BoldFont, .AutoSize = True, .Cursor = Cursors.Hand}
+        .FlatStyle = FlatStyle.Flat, .BackColor = Theme.SidebarBack, .ForeColor = Color.White,
+        .Font = Theme.BoldFont, .AutoSize = True, .Cursor = Cursors.Hand, .Height = 36}
     Private ReadOnly profileMenu As New ContextMenuStrip()
     Private ReadOnly clock As New System.Windows.Forms.Timer With {.Interval = 1000}
+    Private ReadOnly sideAnim As New System.Windows.Forms.Timer With {.Interval = 15}
 
     Private Const SidebarExpanded As Integer = 240
-    Private Const SidebarCollapsed As Integer = 64
+    Private Const SidebarCollapsed As Integer = 70
     Private sidebarCompact As Boolean = False
+    Private targetSidebarW As Integer = SidebarExpanded
     Private currentKey As String = "dashboard"
 
     Private sidebar As Panel
-    Private header As Panel
+    Private headerCard As Panel
     Private lblBrand As Label
-    Private foot As Panel
-    Private lblFoot As Label
+    Private quickCard As QuickActionCard
 
     Public Sub New()
         AutoScaleMode = AutoScaleMode.Dpi
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Text = "App Perpustakaan - " & LaporanInfo.Instansi
-        ClientSize = New Size(1280, 720)
-        MinimumSize = New Size(1100, 650)
+        ClientSize = New Size(1300, 740)
+        MinimumSize = New Size(1120, 660)
         StartPosition = FormStartPosition.CenterScreen
         Font = Theme.BaseFont
         BackColor = Theme.PageBack
@@ -56,32 +61,35 @@ Public Class MenuUtama
         BuildLayout()
         BuildMenuItems()
 
+        AddHandler sideAnim.Tick, AddressOf OnSidebarAnimTick
+
         Navigate("dashboard")
         UpdateBell()
 
         UpdateClock()
         AddHandler clock.Tick, Sub(s, e) UpdateClock()
         clock.Start()
+        Theme.FadeInForm(Me)
     End Sub
 
     Private Sub BuildSidebar(logo As Image)
         sidebar = New Panel With {.Dock = DockStyle.Left, .Width = SidebarExpanded, .BackColor = Theme.SidebarBack}
 
-        Dim top As New Panel With {.Dock = DockStyle.Top, .Height = 70, .BackColor = Theme.SidebarBack}
-        Dim pic As New PictureBox With {.Image = logo, .SizeMode = PictureBoxSizeMode.Zoom, .Size = New Size(38, 38), .Location = New Point(13, 16)}
+        Dim top As New Panel With {.Dock = DockStyle.Top, .Height = 76, .BackColor = Theme.SidebarBack}
+        Dim pic As New PictureBox With {.Image = logo, .SizeMode = PictureBoxSizeMode.Zoom, .Size = New Size(38, 38), .Location = New Point(16, 19), .BackColor = Color.Transparent}
         lblBrand = New Label With {
-            .Text = "App Perpustakaan", .ForeColor = Color.White,
-            .Font = New Font("Segoe UI", 11.0F, FontStyle.Bold),
-            .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft, .Location = New Point(60, 10), .Size = New Size(174, 50)}
+            .Text = "APP PERPUS", .ForeColor = Color.White,
+            .Font = New Font("Segoe UI", 12.5F, FontStyle.Bold),
+            .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft, .Location = New Point(62, 14), .Size = New Size(170, 48)}
         top.Controls.Add(pic)
         top.Controls.Add(lblBrand)
 
-        foot = New Panel With {.Dock = DockStyle.Bottom, .Height = 52, .BackColor = Color.FromArgb(20, 28, 37)}
-        lblFoot = New Label With {
-            .Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas,
-            .ForeColor = Color.FromArgb(140, 155, 170), .Font = New Font("Segoe UI", 8.0F),
-            .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleCenter}
-        foot.Controls.Add(lblFoot)
+        ' Kartu aksi cepat putih membulat di kiri bawah (persis referensi)
+        Dim footWrap As New Panel With {.Dock = DockStyle.Bottom, .Height = 114, .BackColor = Theme.SidebarBack, .Padding = New Padding(16, 8, 16, 16)}
+        quickCard = New QuickActionCard("Peminjaman Baru", "Transaksi cepat")
+        AddHandler quickCard.Click, Sub(s, e) Navigate("peminjaman_baru")
+        tip.SetToolTip(quickCard, "Buka form Peminjaman Baru")
+        footWrap.Controls.Add(quickCard)
 
         menuFlow.AutoScroll = False
         menuFlow.HorizontalScroll.Enabled = False
@@ -90,28 +98,47 @@ Public Class MenuUtama
         menuFlow.AutoScroll = True
         sidebar.Controls.Add(menuFlow)
         sidebar.Controls.Add(top)
-        sidebar.Controls.Add(foot)
+        sidebar.Controls.Add(footWrap)
     End Sub
 
     Private Sub BuildLayout()
-        header = New Panel With {.Dock = DockStyle.Top, .Height = 60, .BackColor = Color.White}
-        AddHandler header.Paint,
+        ' Wrapper header mengambang (floating rounded white bar)
+        Dim headerWrap As New Panel With {.Dock = DockStyle.Top, .Height = 76, .BackColor = Theme.PageBack, .Padding = New Padding(22, 12, 22, 4)}
+        headerCard = New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White}
+        AddHandler headerCard.Paint,
             Sub(s, e)
-                Using pen As New Pen(Color.FromArgb(226, 232, 240), 1.0F)
-                    e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                g.Clear(Theme.PageBack)
+                Using sh As GraphicsPath = Theme.RoundPath(New Rectangle(2, 4, headerCard.Width - 4, headerCard.Height - 5), 16),
+                      shBr As New SolidBrush(Color.FromArgb(12, 11, 42, 107))
+                    g.FillPath(shBr, sh)
+                End Using
+                Using path As GraphicsPath = Theme.RoundPath(New Rectangle(0, 0, headerCard.Width - 2, headerCard.Height - 3), 16),
+                      br As New SolidBrush(Color.White),
+                      pen As New Pen(Theme.CardEdge, 1.0F)
+                    g.FillPath(br, path)
+                    g.DrawPath(pen, path)
                 End Using
             End Sub
 
         btnToggle.FlatAppearance.BorderSize = 0
-        btnToggle.Location = New Point(14, 12)
+        btnToggle.Location = New Point(14, 11)
+        Theme.ApplyRounded(btnToggle, 10)
         tip.SetToolTip(btnToggle, "Lipat / buka sidebar (Ctrl+B)")
         AddHandler btnToggle.Click, Sub(s, e) ToggleSidebar()
-        header.Controls.Add(btnToggle)
+        headerCard.Controls.Add(btnToggle)
 
-        lblDate.Location = New Point(64, 19)
-        header.Controls.Add(lblDate)
+        lblWelcome.Text = "Selamat datang, " & Session.NamaUser
+        lblWelcome.Location = New Point(64, 9)
+        lblWelcome.BackColor = Color.White
+        headerCard.Controls.Add(lblWelcome)
 
-        btnBell.FlatAppearance.BorderColor = Color.FromArgb(220, 224, 228)
+        lblDate.Location = New Point(65, 34)
+        lblDate.BackColor = Color.White
+        headerCard.Controls.Add(lblDate)
+
+        btnBell.FlatAppearance.BorderSize = 0
         btnBell.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         tip.SetToolTip(btnBell, "Notifikasi buku jatuh tempo & terlambat")
         AddHandler btnBell.Click,
@@ -121,14 +148,15 @@ Public Class MenuUtama
                 End Using
                 UpdateBell()
             End Sub
-        header.Controls.Add(btnBell)
+        headerCard.Controls.Add(btnBell)
 
-        btnProfile.FlatAppearance.BorderColor = Color.FromArgb(220, 224, 228)
-        btnProfile.Text = "  " & Session.NamaUser & "  (" & Session.Level & ")  "
+        btnProfile.FlatAppearance.BorderSize = 0
+        btnProfile.Text = "  " & Session.NamaUser & " (" & Session.Level & ")  "
         btnProfile.Anchor = AnchorStyles.Top Or AnchorStyles.Right
-        header.Controls.Add(btnProfile)
+        Theme.ApplyRounded(btnProfile, 10)
+        headerCard.Controls.Add(btnProfile)
 
-        AddHandler header.Resize, Sub(s, e) PositionHeaderRight()
+        AddHandler headerCard.Resize, Sub(s, e) PositionHeaderRight()
         PositionHeaderRight()
 
         profileMenu.Items.Add("Ganti Password", Nothing, Sub(s, e) Navigate("password"))
@@ -137,18 +165,20 @@ Public Class MenuUtama
         End If
         profileMenu.Items.Add(New ToolStripSeparator())
         profileMenu.Items.Add("Keluar", Nothing, Sub(s, e) DoLogout())
-        AddHandler btnProfile.Click, Sub(s, e) profileMenu.Show(btnProfile, New Point(0, btnProfile.Height))
+        AddHandler btnProfile.Click, Sub(s, e) profileMenu.Show(btnProfile, New Point(0, btnProfile.Height + 4))
 
-        Dim right As New Panel With {.Dock = DockStyle.Fill}
+        headerWrap.Controls.Add(headerCard)
+
+        Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.PageBack}
         right.Controls.Add(content)
-        right.Controls.Add(header)
+        right.Controls.Add(headerWrap)
 
         Controls.Add(right)
         Controls.Add(sidebar)
     End Sub
 
     Private Sub PositionHeaderRight()
-        btnProfile.Location = New Point(header.Width - btnProfile.Width - 20, 12)
+        btnProfile.Location = New Point(headerCard.Width - btnProfile.Width - 16, 12)
         btnBell.Location = New Point(btnProfile.Left - btnBell.Width - 10, 12)
     End Sub
 
@@ -156,32 +186,39 @@ Public Class MenuUtama
         Dim n As Integer = NotifikasiTerlambatDialog.HitungPerluPerhatian()
         If n > 0 Then
             btnBell.Text = "  " & ChrW(&HEA8F) & " " & n & " Terlambat  "
-            btnBell.BackColor = Color.FromArgb(254, 242, 242)
-            btnBell.ForeColor = Theme.Danger
-            btnBell.FlatAppearance.BorderColor = Color.FromArgb(252, 165, 165)
+            btnBell.BackColor = Color.FromArgb(254, 236, 236)
+            btnBell.ForeColor = Theme.Coral
         Else
             btnBell.Text = "  " & ChrW(&HEA8F) & " Aman  "
-            btnBell.BackColor = Color.White
-            btnBell.ForeColor = Theme.TealDark
-            btnBell.FlatAppearance.BorderColor = Color.FromArgb(220, 224, 228)
+            btnBell.BackColor = Color.FromArgb(240, 245, 255)
+            btnBell.ForeColor = Theme.SidebarBack
         End If
+        Theme.ApplyRounded(btnBell, 10)
         PositionHeaderRight()
     End Sub
 
     Private Sub ToggleSidebar()
         sidebarCompact = Not sidebarCompact
-        Dim w As Integer = If(sidebarCompact, SidebarCollapsed, SidebarExpanded)
-        sidebar.SuspendLayout()
-        sidebar.Width = w
+        targetSidebarW = If(sidebarCompact, SidebarCollapsed, SidebarExpanded)
         lblBrand.Visible = Not sidebarCompact
-        foot.Visible = Not sidebarCompact
+        quickCard.SetCompact(sidebarCompact)
         For Each lbl As Label In titles
             lbl.Visible = Not sidebarCompact
         Next
+        sideAnim.Start()
+    End Sub
+
+    Private Sub OnSidebarAnimTick(sender As Object, e As EventArgs)
+        Dim diff As Integer = targetSidebarW - sidebar.Width
+        If Math.Abs(diff) <= 6 Then
+            sidebar.Width = targetSidebarW
+            sideAnim.Stop()
+        Else
+            sidebar.Width += CInt(Math.Sign(diff) * Math.Max(6, Math.Abs(diff) * 0.35))
+        End If
         For Each it As SideItem In items
-            it.SetCompact(sidebarCompact, w)
+            it.SetCompact(sidebar.Width < 130, sidebar.Width)
         Next
-        sidebar.ResumeLayout()
     End Sub
 
     Private Sub BuildMenuItems()
@@ -212,11 +249,11 @@ Public Class MenuUtama
 
     Private Sub AddTitle(text As String)
         Dim lbl As New Label With {
-            .Text = text.ToUpper(), .ForeColor = Color.FromArgb(140, 155, 170),
-            .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
-            .AutoSize = False, .Size = New Size(SidebarExpanded, 30),
-            .TextAlign = ContentAlignment.BottomLeft, .Padding = New Padding(18, 0, 0, 4),
-            .Margin = New Padding(0)}
+            .Text = text.ToUpper(), .ForeColor = Color.FromArgb(135, 165, 225),
+            .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
+            .AutoSize = False, .Size = New Size(SidebarExpanded, 26),
+            .TextAlign = ContentAlignment.BottomLeft, .Padding = New Padding(22, 0, 0, 3),
+            .Margin = New Padding(0, 4, 0, 0)}
         titles.Add(lbl)
         menuFlow.Controls.Add(lbl)
     End Sub
@@ -224,9 +261,6 @@ Public Class MenuUtama
     Private Sub AddItem(key As String, glyph As String, text As String)
         Dim it As New SideItem(key, glyph, text, SidebarExpanded)
         tip.SetToolTip(it, text)
-        For Each c As Control In it.Controls
-            tip.SetToolTip(c, text)
-        Next
         AddHandler it.Click, Sub(s, e) Navigate(key)
         items.Add(it)
         menuFlow.Controls.Add(it)
@@ -315,11 +349,10 @@ Public Class MenuUtama
 
     Private Sub RefreshBranding()
         Text = "App Perpustakaan - " & LaporanInfo.Instansi
-        If lblFoot IsNot Nothing Then lblFoot.Text = LaporanInfo.Unit & vbCrLf & LaporanInfo.Universitas
     End Sub
 
     Private Sub UpdateClock()
-        lblDate.Text = Date.Now.ToString("dddd, dd-MM-yyyy HH':'mm':'ss", New CultureInfo("id-ID"))
+        lblDate.Text = Date.Now.ToString("dddd, dd MMMM yyyy  •  HH':'mm':'ss", New CultureInfo("id-ID")) & "  •  " & LaporanInfo.Instansi
     End Sub
 
     Private Sub DoLogout()
@@ -332,76 +365,105 @@ Public Class MenuUtama
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
         clock.Stop()
         clock.Dispose()
+        sideAnim.Stop()
+        sideAnim.Dispose()
         MyBase.OnFormClosed(e)
     End Sub
 
 End Class
 
-''' <summary>Satu baris menu di sidebar: ikon + teks (mendukung mode ringkas/ikon saja).</summary>
+''' <summary>
+''' Item menu sidebar dengan efek CURVED WHITE CUTOUT saat aktif (persis referensi Dribbble).
+''' </summary>
 Friend Class SideItem
-    Inherits Panel
+    Inherits Control
 
     Public ReadOnly Key As String
-    Private ReadOnly icon As New Label
-    Private ReadOnly txt As New Label
-    Private ReadOnly accentBar As New Panel With {.Dock = DockStyle.Left, .Width = 4, .BackColor = Color.FromArgb(94, 234, 212), .Visible = False}
+    Private ReadOnly glyph As String
+    Private ReadOnly labelText As String
     Private isSelected As Boolean = False
     Private isHover As Boolean = False
+    Private isCompact As Boolean = False
 
     Public Sub New(key As String, glyph As String, text As String, width As Integer)
         Me.Key = key
-        Me.Size = New Size(width, 40)
+        Me.glyph = glyph
+        Me.labelText = text
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        Me.Size = New Size(width, 46)
         Me.Margin = New Padding(0)
         Me.Cursor = Cursors.Hand
-        Me.BackColor = Theme.SidebarBack
-
-        icon.Text = glyph
-        icon.Font = Theme.IconFont
-        icon.ForeColor = Color.White
-        icon.TextAlign = ContentAlignment.MiddleCenter
-        icon.SetBounds(14, 0, 36, 40)
-        icon.BackColor = Color.Transparent
-
-        txt.Text = text
-        txt.Font = New Font("Segoe UI", 10.5F)
-        txt.ForeColor = Color.White
-        txt.TextAlign = ContentAlignment.MiddleLeft
-        txt.SetBounds(56, 0, width - 56, 40)
-        txt.BackColor = Color.Transparent
-
-        Controls.Add(icon)
-        Controls.Add(txt)
-        Controls.Add(accentBar)
-
-        AddHandler icon.Click, Sub(s, e) OnClick(EventArgs.Empty)
-        AddHandler txt.Click, Sub(s, e) OnClick(EventArgs.Empty)
-
-        For Each c As Control In New Control() {Me, icon, txt}
-            AddHandler c.MouseEnter, Sub(s, e) SetHover(True)
-            AddHandler c.MouseLeave, Sub(s, e) SetHover(ClientRectangle.Contains(PointToClient(System.Windows.Forms.Cursor.Position)))
-        Next
     End Sub
 
     Public Sub SetCompact(compact As Boolean, width As Integer)
+        isCompact = compact
         Me.Width = width
-        txt.Visible = Not compact
-        icon.Left = If(compact, (width - icon.Width) \ 2, 14)
+        Invalidate()
     End Sub
 
-    Private Sub SetHover(state As Boolean)
-        isHover = state
-        UpdateColor()
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
     End Sub
 
-    Private Sub UpdateColor()
-        accentBar.Visible = isSelected
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+        g.Clear(Theme.SidebarBack)
+
+        Dim padY As Single = 5.0F
+        Dim pillH As Single = Height - padY * 2.0F
+        Dim pillX As Single = If(isCompact, 10.0F, 14.0F)
+
         If isSelected Then
-            BackColor = Color.FromArgb(0, 138, 138)
+            ' Tab aktif melengkung putih menyatu ke sisi kanan (curved cutout!)
+            Dim r As Single = pillH / 2.0F
+            Using p As New GraphicsPath()
+                p.AddArc(pillX, padY, r * 2.0F, pillH, 90.0F, 180.0F)
+                p.AddLine(pillX + r, padY, Width, padY)
+                p.AddLine(Width, padY, Width, padY + pillH)
+                p.AddLine(Width, padY + pillH, pillX + r, padY + pillH)
+                p.CloseFigure()
+                Using br As New SolidBrush(Theme.PageBack)
+                    g.FillPath(br, p)
+                End Using
+            End Using
+            ' Kurva cekung atas & bawah di ujung kanan
+            Dim cr As Single = 5.0F
+            Using brBg As New SolidBrush(Theme.PageBack), brNav As New SolidBrush(Theme.SidebarBack)
+                g.FillRectangle(brBg, Width - cr, 0.0F, cr, padY)
+                g.FillRectangle(brBg, Width - cr, Height - padY, cr, padY)
+                g.FillEllipse(brNav, Width - cr * 2.0F, -padY, cr * 2.0F, padY * 2.0F)
+                g.FillEllipse(brNav, Width - cr * 2.0F, Height - padY, cr * 2.0F, padY * 2.0F)
+            End Using
         ElseIf isHover Then
-            BackColor = Color.FromArgb(40, 54, 70)
-        Else
-            BackColor = Theme.SidebarBack
+            Using hp As GraphicsPath = Theme.RoundPath(New Rectangle(CInt(pillX), CInt(padY), Width - CInt(pillX) - 12, CInt(pillH)), 12),
+                  brH As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
+                g.FillPath(brH, hp)
+            End Using
         End If
+
+        Dim fg As Color = If(isSelected, Theme.SidebarBack, Color.White)
+        Using brFg As New SolidBrush(fg),
+              fTxt As New Font("Segoe UI", 10.0F, If(isSelected, FontStyle.Bold, FontStyle.Regular)),
+              sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
+              sfL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center}
+            If isCompact Then
+                g.DrawString(glyph, Theme.IconFont, brFg, New RectangleF(pillX, padY, Width - pillX - 6.0F, pillH), sfC)
+            Else
+                g.DrawString(glyph, Theme.IconFont, brFg, New RectangleF(pillX + 10.0F, padY, 28.0F, pillH), sfC)
+                g.DrawString(labelText, fTxt, brFg, New RectangleF(pillX + 44.0F, padY, Width - pillX - 50.0F, pillH), sfL)
+            End If
+        End Using
     End Sub
 
     <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
@@ -411,8 +473,81 @@ Friend Class SideItem
         End Get
         Set(value As Boolean)
             isSelected = value
-            UpdateColor()
+            Invalidate()
         End Set
     End Property
+
+End Class
+
+''' <summary>Kartu aksi cepat putih membulat di bagian bawah sidebar Royal Navy (persis referensi).</summary>
+Friend Class QuickActionCard
+    Inherits Control
+
+    Private ReadOnly title As String
+    Private ReadOnly subTitle As String
+    Private isHover As Boolean = False
+    Private isCompact As Boolean = False
+
+    Public Sub New(title As String, subTitle As String)
+        Me.title = title
+        Me.subTitle = subTitle
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        Dock = DockStyle.Fill
+        Cursor = Cursors.Hand
+    End Sub
+
+    Public Sub SetCompact(compact As Boolean)
+        isCompact = compact
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        isHover = True
+        Invalidate()
+        MyBase.OnMouseEnter(e)
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        isHover = False
+        Invalidate()
+        MyBase.OnMouseLeave(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+        g.Clear(Theme.SidebarBack)
+
+        Dim lift As Single = If(isHover, -2.0F, 0.0F)
+        Using p As GraphicsPath = DrawUtil.RoundRect(New RectangleF(0.0F, 2.0F + lift, Width - 1.0F, Height - 4.0F), 16.0F),
+              br As New SolidBrush(If(isHover, Color.FromArgb(248, 250, 255), Color.White))
+            g.FillPath(br, p)
+        End Using
+
+        ' Ikon lingkaran Coral Red (+)
+        Dim bSize As Single = If(isCompact, 30.0F, 34.0F)
+        Dim bx As Single = (Width - bSize) / 2.0F
+        Dim by As Single = If(isCompact, (Height - bSize) / 2.0F + lift, 12.0F + lift)
+        Using brIcon As New SolidBrush(Theme.Coral),
+              fPlus As New Font("Segoe MDL2 Assets", 13.0F, FontStyle.Bold),
+              brW As New SolidBrush(Color.White),
+              sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+            g.FillEllipse(brIcon, bx, by, bSize, bSize)
+            g.DrawString(ChrW(&HE710), fPlus, brW, New RectangleF(bx, by, bSize, bSize), sfC)
+        End Using
+
+        If Not isCompact Then
+            Using fT As New Font("Segoe UI", 9.0F, FontStyle.Bold),
+                  fS As New Font("Segoe UI", 7.8F),
+                  brD As New SolidBrush(Theme.TextDark),
+                  brM As New SolidBrush(Theme.TextMuted),
+                  sfC As New StringFormat With {.Alignment = StringAlignment.Center}
+                g.DrawString(title, fT, brD, New RectangleF(6.0F, 50.0F + lift, Width - 12.0F, 18.0F), sfC)
+                g.DrawString(subTitle, fS, brM, New RectangleF(6.0F, 68.0F + lift, Width - 12.0F, 16.0F), sfC)
+            End Using
+        End If
+    End Sub
 
 End Class

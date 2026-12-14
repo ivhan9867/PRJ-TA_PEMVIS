@@ -1,19 +1,25 @@
 Imports System.Drawing.Drawing2D
 Imports System.IO
 
-''' <summary>Warna, font, dan helper UI modern yang dipakai semua form.</summary>
+''' <summary>
+''' Palet Royal Navy + Coral Red + Ice White serta helper UI modern yang dipakai seluruh form.
+''' </summary>
 Public Module Theme
 
-    Public ReadOnly Teal As Color = Color.FromArgb(0, 153, 153)
-    Public ReadOnly TealDark As Color = Color.FromArgb(0, 120, 120)
-    Public ReadOnly SidebarBack As Color = Color.FromArgb(26, 35, 46)
-    Public ReadOnly PageBack As Color = Color.FromArgb(241, 245, 249)
-    Public ReadOnly TextDark As Color = Color.FromArgb(30, 41, 59)
-    Public ReadOnly TextMuted As Color = Color.FromArgb(100, 116, 139)
-    Public ReadOnly Danger As Color = Color.FromArgb(220, 53, 69)
-    Public ReadOnly Amber As Color = Color.FromArgb(240, 160, 40)
-    Public ReadOnly Gray As Color = Color.FromArgb(108, 117, 125)
-    Public ReadOnly GridHoverBack As Color = Color.FromArgb(232, 247, 247)
+    ' ---- Palet Utama (Royal Navy + Coral Red + Soft Ice) ----
+    Public ReadOnly Teal As Color = Color.FromArgb(16, 52, 122)         ' Primary Royal Blue
+    Public ReadOnly TealDark As Color = Color.FromArgb(11, 42, 107)     ' Deep Royal Navy
+    Public ReadOnly SidebarBack As Color = Color.FromArgb(11, 42, 107)  ' Sidebar Royal Navy
+    Public ReadOnly PageBack As Color = Color.FromArgb(244, 246, 251)   ' Soft Ice White
+    Public ReadOnly TextDark As Color = Color.FromArgb(17, 28, 68)      ' Deep Navy Text
+    Public ReadOnly TextMuted As Color = Color.FromArgb(112, 126, 174)  ' Cool Slate Muted
+    Public ReadOnly Coral As Color = Color.FromArgb(235, 77, 75)        ' Coral Red Accent
+    Public ReadOnly SoftCoral As Color = Color.FromArgb(247, 138, 136)  ' Soft Peach Accent
+    Public ReadOnly Danger As Color = Color.FromArgb(235, 77, 75)       ' Coral Red Danger
+    Public ReadOnly Amber As Color = Color.FromArgb(245, 158, 11)       ' Warm Amber
+    Public ReadOnly Gray As Color = Color.FromArgb(100, 116, 139)       ' Neutral Slate
+    Public ReadOnly GridHoverBack As Color = Color.FromArgb(238, 243, 255)
+    Public ReadOnly CardEdge As Color = Color.FromArgb(228, 234, 246)
 
     Public ReadOnly BaseFont As New Font("Segoe UI", 10.0F)
     Public ReadOnly BoldFont As New Font("Segoe UI", 10.0F, FontStyle.Bold)
@@ -36,7 +42,7 @@ Public Module Theme
         Return p
     End Function
 
-    Public Sub ApplyRounded(ctl As Control, Optional radius As Integer = 8)
+    Public Sub ApplyRounded(ctl As Control, Optional radius As Integer = 10)
         Dim updateRegion As Action =
             Sub()
                 If ctl.Width <= 0 OrElse ctl.Height <= 0 Then Return
@@ -48,6 +54,28 @@ Public Module Theme
         AddHandler ctl.SizeChanged, Sub(s, e) updateRegion()
     End Sub
 
+    ''' <summary>Animasi fade-in halus saat Form dibuka.</summary>
+    Public Sub FadeInForm(f As Form, Optional stepAmt As Double = 0.12)
+        f.Opacity = 0.0
+        Dim t As New System.Windows.Forms.Timer With {.Interval = 16}
+        AddHandler t.Tick,
+            Sub(s, e)
+                If f.IsDisposed Then
+                    t.Stop()
+                    t.Dispose()
+                    Return
+                End If
+                If f.Opacity + stepAmt >= 1.0 Then
+                    f.Opacity = 1.0
+                    t.Stop()
+                    t.Dispose()
+                Else
+                    f.Opacity += stepAmt
+                End If
+            End Sub
+        AddHandler f.Shown, Sub(s, e) t.Start()
+    End Sub
+
     Public Function MakeButton(text As String, back As Color, Optional width As Integer = 110) As Button
         Dim b As New Button With {
             .Text = text,
@@ -55,7 +83,7 @@ Public Module Theme
             .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat,
             .Font = BoldFont,
-            .Size = New Size(width, 36),
+            .Size = New Size(width, 38),
             .Cursor = Cursors.Hand,
             .UseVisualStyleBackColor = False,
             .Margin = New Padding(0, 0, 8, 0)
@@ -65,9 +93,9 @@ Public Module Theme
         b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(back, 0.16F)
         AddHandler b.EnabledChanged,
             Sub(s, e)
-                b.BackColor = If(b.Enabled, back, Color.FromArgb(190, 196, 200))
+                b.BackColor = If(b.Enabled, back, Color.FromArgb(196, 204, 220))
             End Sub
-        ApplyRounded(b, 8)
+        ApplyRounded(b, 10)
         Return b
     End Function
 
@@ -93,26 +121,25 @@ Public Module Theme
         g.BackgroundColor = Color.White
         g.BorderStyle = BorderStyle.None
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
-        g.GridColor = Color.FromArgb(230, 236, 240)
+        g.GridColor = Color.FromArgb(234, 238, 248)
         g.EnableHeadersVisualStyles = False
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-        g.ColumnHeadersHeight = 42
-        g.ColumnHeadersDefaultCellStyle.BackColor = Teal
+        g.ColumnHeadersHeight = 44
+        g.ColumnHeadersDefaultCellStyle.BackColor = SidebarBack
         g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White
         g.ColumnHeadersDefaultCellStyle.Font = BoldFont
-        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Teal
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = SidebarBack
         g.DefaultCellStyle.Font = BaseFont
         g.DefaultCellStyle.ForeColor = TextDark
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 235, 235)
+        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(224, 234, 255)
         g.DefaultCellStyle.SelectionForeColor = TextDark
-        g.RowTemplate.Height = 36
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252)
-        g.DefaultCellStyle.Padding = New Padding(6, 0, 6, 0)
-        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(6, 0, 6, 0)
+        g.RowTemplate.Height = 38
+        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 254)
+        g.DefaultCellStyle.Padding = New Padding(8, 0, 8, 0)
+        g.ColumnHeadersDefaultCellStyle.Padding = New Padding(8, 0, 8, 0)
         EnableDoubleBuffer(g)
 
-        ' Efek hover baris yang halus
         Dim hoverRow As Integer = -1
         AddHandler g.CellMouseEnter,
             Sub(s, e)
@@ -132,7 +159,6 @@ Public Module Theme
                 hoverRow = -1
             End Sub
 
-        ' Empty state saat tabel kosong
         AddHandler g.Paint,
             Sub(s, e)
                 If g.Rows.Count = 0 Then
@@ -145,17 +171,26 @@ Public Module Theme
             End Sub
     End Sub
 
-    ''' <summary>Membungkus kontrol (mis. DataGridView) dalam kartu putih berbingkai halus.</summary>
-    Public Function WrapCard(child As Control, Optional pad As Integer = 8) As Panel
+    ''' <summary>Membungkus kontrol dalam kartu putih bersudut membulat dan bayangan lembut.</summary>
+    Public Function WrapCard(child As Control, Optional pad As Integer = 10) As Panel
         Dim p As New Panel With {
             .Dock = DockStyle.Fill,
-            .BackColor = Color.White,
-            .Padding = New Padding(pad)
+            .BackColor = PageBack,
+            .Padding = New Padding(pad + 2, pad + 2, pad + 4, pad + 4)
         }
         AddHandler p.Paint,
             Sub(s, e)
-                Using pen As New Pen(Color.FromArgb(226, 232, 240), 1.0F)
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1)
+                Dim g As Graphics = e.Graphics
+                g.SmoothingMode = SmoothingMode.AntiAlias
+                Using sh As GraphicsPath = RoundPath(New Rectangle(3, 4, p.Width - 6, p.Height - 6), 16),
+                      shBr As New SolidBrush(Color.FromArgb(14, 17, 28, 68))
+                    g.FillPath(shBr, sh)
+                End Using
+                Using path As GraphicsPath = RoundPath(New Rectangle(1, 1, p.Width - 5, p.Height - 5), 16),
+                      br As New SolidBrush(Color.White),
+                      pen As New Pen(CardEdge, 1.0F)
+                    g.FillPath(br, path)
+                    g.DrawPath(pen, path)
                 End Using
             End Sub
         p.Controls.Add(child)
