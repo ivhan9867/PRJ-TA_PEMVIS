@@ -1,11 +1,5 @@
 Imports System.IO
 
-Public Enum Tone
-    Sukses
-    Peringatan
-    Bahaya
-End Enum
-
 ''' <summary>Warna, font, dan helper UI yang dipakai semua form.</summary>
 Public Module Theme
 
@@ -105,13 +99,9 @@ Public Module Theme
         Return img
     End Function
 
-    ''' <summary>Menampilkan pesan singkat via MessageBox.</summary>
+    ''' <summary>Notifikasi kecil yang hilang sendiri (untuk pesan sukses / info ringan).</summary>
     Public Sub Toast(text As String, Optional kind As Tone = Tone.Sukses)
-        If kind = Tone.Sukses Then
-            Info(text)
-        Else
-            Warn(text)
-        End If
+        ToastForm.Tampil(text, kind)
     End Sub
 
     Public Sub Info(text As String)

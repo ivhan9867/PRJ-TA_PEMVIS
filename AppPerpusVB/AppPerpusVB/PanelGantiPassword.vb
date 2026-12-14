@@ -93,6 +93,7 @@ Public Class PanelGantiPassword
 
             Db.Execute("UPDATE `user` SET Password = @baru WHERE ID_User = @id",
                        Db.P("@baru", PasswordHasher.Hash(txtBaru.Text)), Db.P("@id", idUser))
+            AuditLog.Catat("Ganti password", "Petugas " & txtUsername.Text)
             Theme.Toast("Password berhasil diubah")
             ResetForm()
         Catch ex As MySqlException

@@ -3,7 +3,6 @@ Imports System.Globalization
 Public Class MenuUtama
     Inherits Form
 
-    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property LogoutRequested As Boolean = False
 
     Private ReadOnly content As New Panel With {.Dock = DockStyle.Fill, .BackColor = Theme.PageBack}
@@ -120,6 +119,9 @@ Public Class MenuUtama
         AddItem("lap_peminjaman", ChrW(&HE9F9), "Peminjaman")
         AddItem("lap_anggota", ChrW(&HE9F9), "Anggota")
         AddItem("lap_buku", ChrW(&HE9F9), "Buku")
+        AddItem("lap_terlambat", ChrW(&HE7BA), "Keterlambatan")
+        AddItem("lap_denda", ChrW(&HE9F9), "Denda Anggota")
+        If Session.IsAdmin Then AddItem("lap_log", ChrW(&HE81C), "Log Aktivitas")
     End Sub
 
     Private Sub AddTitle(text As String)
@@ -159,7 +161,10 @@ Public Class MenuUtama
             Case "lap_peminjaman" : ctl = New LaporanPanel(LaporanConfigs.Peminjaman())
             Case "lap_anggota" : ctl = New LaporanPanel(LaporanConfigs.Anggota())
             Case "lap_buku" : ctl = New LaporanPanel(LaporanConfigs.Buku())
-            Case Else : ctl = New PanelDashboard(AddressOf Navigate)
+            Case "lap_terlambat" : ctl = New LaporanPanel(LaporanConfigs.Keterlambatan())
+            Case "lap_denda" : ctl = New LaporanPanel(LaporanConfigs.DendaAnggota())
+            Case "lap_log" : ctl = New LaporanPanel(LaporanConfigs.LogAktivitas())
+            Case Else : ctl = New PanelSegera(key, "")
         End Select
 
         content.SuspendLayout()
@@ -256,7 +261,6 @@ Friend Class SideItem
         End If
     End Sub
 
-    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property Selected As Boolean
         Get
             Return isSelected
