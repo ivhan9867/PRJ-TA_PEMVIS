@@ -308,6 +308,7 @@ Public Module Theme
                     g.DrawPath(pen, path)
                 End Using
             End Sub
+        AddHandler p.Resize, Sub(s, e) p.Invalidate()
         p.Controls.Add(child)
         Return p
     End Function

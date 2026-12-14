@@ -186,6 +186,7 @@ Friend Class StatCard
         Dim displayNum As Integer = CInt(Math.Round(targetVal * eased))
         Dim tx As Single = bx + boxSize + 16.0F
         Dim tw As Single = Math.Max(40.0F, Width - tx - 14.0F)
+        Dim textTop As Single = (Height - 4.0F - 66.0F) / 2.0F + lift
 
         Using fIcon As New Font("Segoe MDL2 Assets", 19.0F),
               fVal As Font = Theme.UiFont(20.0F, FontStyle.Bold),
@@ -198,9 +199,9 @@ Friend Class StatCard
               sfCenter As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center},
               sfTrim As New StringFormat With {.Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
             g.DrawString(glyph, fIcon, brWhite, iconRect, sfCenter)
-            g.DrawString(displayNum.ToString("N0", Idn), fVal, brVal, New RectangleF(tx, by - 7.0F, tw, 34.0F), sfTrim)
-            g.DrawString(title, fTitle, brTitle, New RectangleF(tx, by + 27.0F, tw, 19.0F), sfTrim)
-            g.DrawString(caption, fCap, brCap, New RectangleF(tx, by + 46.0F, tw, 17.0F), sfTrim)
+            g.DrawString(displayNum.ToString("N0", Idn), fVal, brVal, New RectangleF(tx, textTop, tw, 32.0F), sfTrim)
+            g.DrawString(title, fTitle, brTitle, New RectangleF(tx, textTop + 31.0F, tw, 18.0F), sfTrim)
+            g.DrawString(caption, fCap, brCap, New RectangleF(tx, textTop + 49.0F, tw, 17.0F), sfTrim)
         End Using
     End Sub
 
@@ -339,33 +340,34 @@ Friend Class TodayStatusControl
         Dim labels() As String = {"Buku Dipinjam", "Tempo 7 Hari", "Stok Habis"}
         Dim vals() As Integer = {m1Val, m2Val, m3Val}
 
-        Using fNum As Font = Theme.UiFont(15.0F, FontStyle.Bold),
-              fLbl As Font = Theme.UiFont(7.8F),
+        Using fNum As Font = Theme.UiFont(18.0F, FontStyle.Bold),
+              fLbl As Font = Theme.SemiBold(8.25F),
               brTile As New SolidBrush(DrawUtil.SoftIce),
               brNum As New SolidBrush(DrawUtil.Navy),
               brRed As New SolidBrush(DrawUtil.Coral),
               brLbl As New SolidBrush(Theme.TextMuted),
               sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+            Dim tileMidY As Single = 4.0F + tileH / 2.0F
             For i As Integer = 0 To 2
                 Dim rx As Single = i * (tileW + gap)
                 Dim r As New RectangleF(rx, 4.0F, tileW, tileH)
-                Using tp As GraphicsPath = DrawUtil.RoundRect(r, 12.0F)
+                Using tp As GraphicsPath = DrawUtil.RoundRect(r, 14.0F)
                     g.FillPath(brTile, tp)
                 End Using
                 Dim n As Integer = CInt(Math.Round(vals(i) * eased))
                 Dim bNum As Brush = If(i = 2 AndAlso vals(i) > 0, brRed, brNum)
-                g.DrawString(n.ToString("N0", Idn), fNum, bNum, New RectangleF(rx, 10.0F, tileW, tileH * 0.55F), sfC)
-                g.DrawString(labels(i), fLbl, brLbl, New RectangleF(rx, 6.0F + tileH * 0.56F, tileW, tileH * 0.36F), sfC)
+                g.DrawString(n.ToString("N0", Idn), fNum, bNum, New RectangleF(rx, tileMidY - 26.0F, tileW, 30.0F), sfC)
+                g.DrawString(labels(i), fLbl, brLbl, New RectangleF(rx, tileMidY + 6.0F, tileW, 20.0F), sfC)
             Next
         End Using
 
         ' Banner bawah dengan aksen Coral Red di kiri (persis Today's WOD di referensi)
         Dim by As Single = tileH + 16.0F
-        Dim bh As Single = Math.Max(54.0F, Height - by - 4.0F)
+        Dim bh As Single = Math.Max(58.0F, Height - by - 4.0F)
         bannerRect = New RectangleF(0.0F, by, Width - 1.0F, bh)
         Dim barColor As Color = If(bannerAlert, DrawUtil.Coral, DrawUtil.Navy)
 
-        Using bp As GraphicsPath = DrawUtil.RoundRect(bannerRect, 12.0F),
+        Using bp As GraphicsPath = DrawUtil.RoundRect(bannerRect, 14.0F),
               bg As New SolidBrush(If(hoverBanner, Color.FromArgb(238, 243, 255), DrawUtil.SoftIce))
             g.FillPath(bg, bp)
         End Using
@@ -374,17 +376,18 @@ Friend Class TodayStatusControl
             g.FillPath(sBr, stripe)
         End Using
 
-        Using fLeft As Font = Theme.SemiBold(9.25F),
-              fRight As Font = Theme.UiFont(11.0F, FontStyle.Bold),
-              fSub As Font = Theme.UiFont(7.8F),
+        Dim bMidY As Single = by + bh / 2.0F
+        Using fLeft As Font = Theme.SemiBold(9.75F),
+              fRight As Font = Theme.UiFont(12.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(8.25F),
               brDark As New SolidBrush(Theme.TextDark),
               brAcc As New SolidBrush(barColor),
               brMuted As New SolidBrush(Theme.TextMuted),
               sfMidL As New StringFormat With {.Alignment = StringAlignment.Near, .LineAlignment = StringAlignment.Center},
               sfR As New StringFormat With {.Alignment = StringAlignment.Far, .LineAlignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter, .FormatFlags = StringFormatFlags.NoWrap}
-            g.DrawString(bannerLeft, fLeft, brDark, New RectangleF(20.0F, by, Width * 0.4F, bh), sfMidL)
-            g.DrawString(bannerRightTitle, fRight, brAcc, New RectangleF(Width * 0.4F, by + 5.0F, Width * 0.56F, bh * 0.48F), sfR)
-            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(Width * 0.4F, by + bh * 0.5F, Width * 0.56F, bh * 0.42F), sfR)
+            g.DrawString(bannerLeft, fLeft, brDark, New RectangleF(22.0F, by, Width * 0.38F, bh), sfMidL)
+            g.DrawString(bannerRightTitle, fRight, brAcc, New RectangleF(Width * 0.38F, bMidY - 21.0F, Width * 0.58F, 24.0F), sfR)
+            g.DrawString(bannerRightSub, fSub, brMuted, New RectangleF(Width * 0.38F, bMidY + 4.0F, Width * 0.58F, 18.0F), sfR)
         End Using
     End Sub
 
@@ -647,15 +650,16 @@ Friend Class DonutChart
             Next
         End If
 
-        ' Angka total di tengah donut
-        Using fNum As Font = Theme.UiFont(16.0F, FontStyle.Bold),
-              fSub As Font = Theme.UiFont(7.8F),
+        ' Angka total tepat di pusat donut (presisi di 720p maupun 1080p)
+        Dim donutCenterY As Single = dy + size / 2.0F
+        Using fNum As Font = Theme.UiFont(20.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(8.5F),
               brDark As New SolidBrush(Theme.TextDark),
               brMuted As New SolidBrush(Theme.TextMuted),
               sf As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
             Dim dispTot As Integer = CInt(Math.Round(total * eased))
-            g.DrawString(dispTot.ToString("N0", Idn), fNum, brDark, New RectangleF(dx, dy + size * 0.33F, size, 28.0F), sf)
-            g.DrawString("transaksi", fSub, brMuted, New RectangleF(dx, dy + size * 0.56F, size, 18.0F), sf)
+            g.DrawString(dispTot.ToString("N0", Idn), fNum, brDark, New RectangleF(dx, donutCenterY - 24.0F, size, 32.0F), sf)
+            g.DrawString("transaksi", fSub, brMuted, New RectangleF(dx, donutCenterY + 8.0F, size, 18.0F), sf)
         End Using
 
         ' Legenda di kiri (persis referensi)
@@ -794,35 +798,41 @@ Friend Class TopBooksControl
             End Using
 
             ' Watermark ikon buku di kanan atas
-            Using fWm As New Font("Segoe MDL2 Assets", 24.0F),
-                  brWm As New SolidBrush(Color.FromArgb(40, 255, 255, 255))
-                g.DrawString(ChrW(&HE82D), fWm, brWm, cx + cardW - 40.0F, cy + 8.0F)
+            Using fWm As New Font("Segoe MDL2 Assets", 28.0F),
+                  brWm As New SolidBrush(Color.FromArgb(38, 255, 255, 255))
+                g.DrawString(ChrW(&HE82D), fWm, brWm, cx + cardW - 46.0F, cy + 10.0F)
             End Using
 
-            ' Badge lingkaran ikon di atas tengah
-            Dim avSize As Single = 36.0F
-            Dim avRect As New RectangleF(cx + (cardW - avSize) / 2.0F, cy + 14.0F, avSize, avSize)
+            ' Tata letak terpusat vertikal agar proporsional di layar lebar (1080p)
+            Dim usableH As Single = rect.Height - 54.0F
+            Dim contentTop As Single = cy + Math.Max(14.0F, (usableH - 122.0F) / 2.0F)
+
+            ' Badge lingkaran peringkat di atas tengah
+            Dim avSize As Single = 44.0F
+            Dim avRect As New RectangleF(cx + (cardW - avSize) / 2.0F, contentTop, avSize, avSize)
             Using brAv As New SolidBrush(Color.FromArgb(55, 255, 255, 255)),
-                  fRk As Font = Theme.UiFont(10.0F, FontStyle.Bold),
+                  fRk As Font = Theme.UiFont(11.5F, FontStyle.Bold),
                   brW As New SolidBrush(Color.White),
                   sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
                 g.FillEllipse(brAv, avRect)
                 g.DrawString("#" & (i + 1), fRk, brW, avRect, sfC)
             End Using
 
-            ' Judul + Pengarang + Pill Badge bawah
-            Using fTitle As Font = Theme.SemiBold(8.75F),
-                  fAuth As Font = Theme.UiFont(7.5F),
-                  fPill As Font = Theme.SemiBold(7.8F),
+            ' Judul + Pengarang + garis aksen + Pill Badge bawah
+            Using fTitle As Font = Theme.SemiBold(9.75F),
+                  fAuth As Font = Theme.UiFont(8.25F),
+                  fPill As Font = Theme.SemiBold(8.25F),
                   brW As New SolidBrush(Color.White),
                   brSoft As New SolidBrush(Color.FromArgb(225, 255, 255, 255)),
+                  brDiv As New SolidBrush(Color.FromArgb(75, 255, 255, 255)),
                   sfTitle As New StringFormat With {.Alignment = StringAlignment.Center, .Trimming = StringTrimming.EllipsisCharacter},
                   sfC As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
-                g.DrawString(item.Judul, fTitle, brW, New RectangleF(cx + 8.0F, cy + 54.0F, cardW - 16.0F, 38.0F), sfTitle)
-                g.DrawString(item.Pengarang, fAuth, brSoft, New RectangleF(cx + 8.0F, cy + 93.0F, cardW - 16.0F, 18.0F), sfTitle)
+                g.DrawString(item.Judul, fTitle, brW, New RectangleF(cx + 12.0F, contentTop + 54.0F, cardW - 24.0F, 42.0F), sfTitle)
+                g.FillRectangle(brDiv, cx + cardW / 2.0F - 18.0F, contentTop + 99.0F, 36.0F, 2.0F)
+                g.DrawString(item.Pengarang, fAuth, brSoft, New RectangleF(cx + 12.0F, contentTop + 106.0F, cardW - 24.0F, 20.0F), sfTitle)
 
-                Dim pillRect As New RectangleF(cx + 10.0F, cy + rect.Height - 36.0F, cardW - 20.0F, 26.0F)
-                Using pp As GraphicsPath = DrawUtil.RoundRect(pillRect, 9.0F),
+                Dim pillRect As New RectangleF(cx + 14.0F, cy + rect.Height - 42.0F, cardW - 28.0F, 30.0F)
+                Using pp As GraphicsPath = DrawUtil.RoundRect(pillRect, 10.0F),
                       brPill As New SolidBrush(Color.FromArgb(58, 255, 255, 255))
                     g.FillPath(brPill, pp)
                 End Using

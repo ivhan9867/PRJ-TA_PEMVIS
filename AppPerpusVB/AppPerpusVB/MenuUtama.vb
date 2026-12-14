@@ -41,7 +41,7 @@ Public Class MenuUtama
     Private currentKey As String = "dashboard"
 
     Private sidebar As Panel
-    Private headerCard As Panel
+    Private headerCard As DoubleBufferedCard
     Private lblBrand As Label
     Private quickCard As QuickActionCard
 
@@ -87,7 +87,7 @@ Public Class MenuUtama
         top.Controls.Add(lblBrand)
 
         ' Kartu aksi cepat putih membulat di kiri bawah (persis referensi)
-        Dim footWrap As New Panel With {.Dock = DockStyle.Bottom, .Height = 96, .BackColor = Theme.SidebarBack, .Padding = New Padding(14, 6, 14, 14)}
+        Dim footWrap As New Panel With {.Dock = DockStyle.Bottom, .Height = 104, .BackColor = Theme.SidebarBack, .Padding = New Padding(14, 6, 14, 14)}
         quickCard = New QuickActionCard("Peminjaman Baru", "Transaksi cepat")
         AddHandler quickCard.Click, Sub(s, e) Navigate("peminjaman_baru")
         tip.SetToolTip(quickCard, "Buka form Peminjaman Baru")
@@ -104,38 +104,22 @@ Public Class MenuUtama
     End Sub
 
     Private Sub BuildLayout()
-        Dim headerWrap As New Panel With {.Dock = DockStyle.Top, .Height = 76, .BackColor = Theme.PageBack, .Padding = New Padding(22, 12, 22, 4)}
-        headerCard = New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White}
-        AddHandler headerCard.Paint,
-            Sub(s, e)
-                Dim g As Graphics = e.Graphics
-                g.SmoothingMode = SmoothingMode.AntiAlias
-                g.Clear(Theme.PageBack)
-                Using sh As GraphicsPath = Theme.RoundPath(New Rectangle(2, 4, headerCard.Width - 4, headerCard.Height - 5), 16),
-                      shBr As New SolidBrush(Color.FromArgb(12, 11, 42, 107))
-                    g.FillPath(shBr, sh)
-                End Using
-                Using path As GraphicsPath = Theme.RoundPath(New Rectangle(0, 0, headerCard.Width - 2, headerCard.Height - 3), 16),
-                      br As New SolidBrush(Color.White),
-                      pen As New Pen(Theme.CardEdge, 1.0F)
-                    g.FillPath(br, path)
-                    g.DrawPath(pen, path)
-                End Using
-            End Sub
+        Dim headerWrap As New Panel With {.Dock = DockStyle.Top, .Height = 78, .BackColor = Theme.PageBack, .Padding = New Padding(22, 12, 22, 4)}
+        headerCard = New DoubleBufferedCard() With {.Dock = DockStyle.Fill}
 
         btnToggle.FlatAppearance.BorderSize = 0
-        btnToggle.Location = New Point(14, 11)
+        btnToggle.Location = New Point(16, 12)
         Theme.ApplyRounded(btnToggle, 10)
         tip.SetToolTip(btnToggle, "Lipat / buka sidebar (Ctrl+B)")
         AddHandler btnToggle.Click, Sub(s, e) ToggleSidebar()
         headerCard.Controls.Add(btnToggle)
 
         lblWelcome.Text = "Selamat datang, " & Session.NamaUser
-        lblWelcome.Location = New Point(64, 8)
+        lblWelcome.Location = New Point(66, 9)
         lblWelcome.BackColor = Color.White
         headerCard.Controls.Add(lblWelcome)
 
-        lblDate.Location = New Point(65, 33)
+        lblDate.Location = New Point(67, 34)
         lblDate.BackColor = Color.White
         headerCard.Controls.Add(lblDate)
 
@@ -189,7 +173,7 @@ Public Class MenuUtama
     Private Sub UpdateBell()
         Dim n As Integer = NotifikasiTerlambatDialog.HitungPerluPerhatian()
         If n > 0 Then
-            btnBell.Text = ChrW(&HEA8F) & "  " & n & " Terlambat"
+            btnBell.Text = ChrW(&HEA8F) & "  " & n & " Jatuh Tempo"
             btnBell.BackColor = Color.FromArgb(254, 236, 236)
             btnBell.ForeColor = Theme.Coral
         Else
@@ -531,7 +515,7 @@ Friend Class QuickActionCard
 
         Dim bSize As Single = If(isCompact, 28.0F, 30.0F)
         Dim bx As Single = (Width - bSize) / 2.0F
-        Dim by As Single = If(isCompact, (Height - bSize) / 2.0F + lift, 10.0F + lift)
+        Dim by As Single = If(isCompact, (Height - bSize) / 2.0F + lift, 11.0F + lift)
         Using brIcon As New SolidBrush(Theme.Coral),
               fPlus As New Font("Segoe MDL2 Assets", 12.0F, FontStyle.Bold),
               brW As New SolidBrush(Color.White),
@@ -546,10 +530,38 @@ Friend Class QuickActionCard
                   brD As New SolidBrush(Theme.TextDark),
                   brM As New SolidBrush(Theme.TextMuted),
                   sfC As New StringFormat With {.Alignment = StringAlignment.Center}
-                g.DrawString(title, fT, brD, New RectangleF(6.0F, 43.0F + lift, Width - 12.0F, 17.0F), sfC)
-                g.DrawString(subTitle, fS, brM, New RectangleF(6.0F, 60.0F + lift, Width - 12.0F, 14.0F), sfC)
+                g.DrawString(title, fT, brD, New RectangleF(6.0F, 45.0F + lift, Width - 12.0F, 17.0F), sfC)
+                g.DrawString(subTitle, fS, brM, New RectangleF(6.0F, 62.0F + lift, Width - 12.0F, 15.0F), sfC)
             End Using
         End If
+    End Sub
+
+End Class
+
+''' <summary>Panel kartu putih membulat dengan ResizeRedraw penuh agar tidak terpotong saat maximize.</summary>
+Friend Class DoubleBufferedCard
+    Inherits Panel
+
+    Public Sub New()
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
+        BackColor = Color.White
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.Clear(Theme.PageBack)
+        Using sh As GraphicsPath = Theme.RoundPath(New Rectangle(2, 4, Width - 4, Height - 5), 16),
+              shBr As New SolidBrush(Color.FromArgb(12, 11, 42, 107))
+            g.FillPath(shBr, sh)
+        End Using
+        Using path As GraphicsPath = Theme.RoundPath(New Rectangle(0, 0, Width - 2, Height - 3), 16),
+              br As New SolidBrush(Color.White),
+              pen As New Pen(Theme.CardEdge, 1.0F)
+            g.FillPath(br, path)
+            g.DrawPath(pen, path)
+        End Using
     End Sub
 
 End Class

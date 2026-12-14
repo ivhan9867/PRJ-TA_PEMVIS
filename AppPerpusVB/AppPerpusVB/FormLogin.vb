@@ -1,117 +1,267 @@
 Imports System.Drawing.Drawing2D
+Imports System.Drawing.Text
 Imports MySqlConnector
 
 Public Class FormLogin
     Inherits Form
 
-    Private ReadOnly txtUsername As New TextBox With {.PlaceholderText = "Masukkan username"}
-    Private ReadOnly txtPassword As New TextBox With {.PlaceholderText = "Masukkan password", .UseSystemPasswordChar = True}
-    Private ReadOnly chkShow As New CheckBox With {.Text = "Tampilkan password", .AutoSize = True, .ForeColor = Theme.TextMuted}
-    Private ReadOnly btnLogin As Button = Theme.MakeButton("MASUK KE SISTEM", Theme.Teal, 330)
+    Private ReadOnly txtUsername As New TextBox With {.BorderStyle = BorderStyle.None, .BackColor = Color.White, .ForeColor = Theme.TextDark, .PlaceholderText = "Masukkan username"}
+    Private ReadOnly txtPassword As New TextBox With {.BorderStyle = BorderStyle.None, .BackColor = Color.White, .ForeColor = Theme.TextDark, .PlaceholderText = "Masukkan password", .UseSystemPasswordChar = True}
+    Private ReadOnly chkShow As New CheckBox With {.Text = "Tampilkan password", .AutoSize = True, .ForeColor = Theme.TextMuted, .BackColor = Color.White}
+    Private ReadOnly btnLogin As Button = Theme.MakeButton("LOGIN", Theme.SidebarBack, 148)
+    Private ReadOnly btnKeluar As New Button With {
+        .Text = "KELUAR", .FlatStyle = FlatStyle.Flat, .BackColor = Color.White, .ForeColor = Theme.TextDark,
+        .Size = New Size(148, 42), .Cursor = Cursors.Hand, .UseVisualStyleBackColor = False}
+
+    Private ReadOnly vectorImg As Image
+    Private ReadOnly logoImg As Image
+    Private activeField As Integer = 0 ' 0 = username, 1 = password
+    Private animT As Single = 0.0F
+    Private ReadOnly introTimer As New System.Windows.Forms.Timer With {.Interval = 16}
 
     Public Sub New()
         AutoScaleMode = AutoScaleMode.Dpi
         AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+        SetStyle(ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.UserPaint Or ControlStyles.ResizeRedraw, True)
         Text = "Login - App Perpustakaan"
-        ClientSize = New Size(860, 490)
+        ClientSize = New Size(960, 560)
         FormBorderStyle = FormBorderStyle.FixedSingle
         MaximizeBox = False
         StartPosition = FormStartPosition.CenterScreen
         BackColor = Color.White
         Font = Theme.BaseFont
 
-        Dim logo As Image = Theme.LoadImage("LogoAppPerpus.png")
-        If logo IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logo, Bitmap).GetHicon())
+        logoImg = Theme.LoadImage("LogoAppPerpus.png")
+        vectorImg = Theme.LoadImage("BackgroundImage.png")
+        If logoImg IsNot Nothing Then Icon = Icon.FromHandle(DirectCast(logoImg, Bitmap).GetHicon())
 
-        ' ---- sisi kiri: panel gradient Royal Navy + ilustrasi vektor ----
-        Dim left As New Panel With {.Dock = DockStyle.Left, .Width = 400}
-        AddHandler left.Paint,
-            Sub(s, e)
-                Dim g As Graphics = e.Graphics
-                g.SmoothingMode = SmoothingMode.AntiAlias
-                Using br As New LinearGradientBrush(left.ClientRectangle, Color.FromArgb(24, 68, 156), Theme.SidebarBack, 135.0F)
-                    g.FillRectangle(br, left.ClientRectangle)
-                End Using
-                Using cBr As New SolidBrush(Color.FromArgb(18, 255, 255, 255)),
-                      coralOrb As New SolidBrush(Color.FromArgb(52, Theme.Coral)),
-                      glowBr As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
-                    g.FillEllipse(cBr, -60, -60, 210, 210)
-                    g.FillEllipse(coralOrb, 270, 355, 175, 175)
-                    g.FillEllipse(glowBr, 45, 126, 310, 238)
-                End Using
-            End Sub
+        Dim fx As Integer = 64
 
-        Dim lblApp As New Label With {
-            .Text = "App Perpustakaan", .ForeColor = Color.White,
-            .Font = Theme.UiFont(17.5F, FontStyle.Bold),
-            .AutoSize = False, .Size = New Size(360, 36), .Location = New Point(20, 30),
-            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
-        Dim lblInst As New Label With {
-            .Text = LaporanInfo.Unit & "  •  " & LaporanInfo.Universitas,
-            .ForeColor = Color.FromArgb(215, 230, 255),
-            .Font = Theme.UiFont(8.5F),
-            .AutoSize = False, .Size = New Size(360, 24), .Location = New Point(20, 68),
-            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
-        Dim picVector As New PictureBox With {
-            .Image = Theme.LoadImage("BackgroundImage.png"),
-            .SizeMode = PictureBoxSizeMode.Zoom,
-            .Size = New Size(334, 254), .Location = New Point(33, 112),
-            .BackColor = Color.Transparent}
-        Dim lblDesc As New Label With {
-            .Text = "Kelola koleksi buku, anggota, transaksi" & vbCrLf & "peminjaman & laporan secara terpadu.",
-            .ForeColor = Color.FromArgb(190, 214, 250),
-            .Font = Theme.UiFont(8.5F),
-            .AutoSize = False, .Size = New Size(360, 44), .Location = New Point(20, 404),
-            .TextAlign = ContentAlignment.MiddleCenter, .BackColor = Color.Transparent}
-        left.Controls.AddRange(New Control() {lblApp, lblInst, picVector, lblDesc})
+        ' ---- Input stack (ditempatkan tepat di dalam kartu bertumpuk yang digambar di OnPaint) ----
+        txtUsername.Font = Theme.SemiBold(9.5F)
+        txtUsername.Location = New Point(fx + 20, 250)
+        txtUsername.Width = 294
 
-        ' ---- sisi kanan: form login modern dengan rounded focus input ----
-        Dim right As New Panel With {.Dock = DockStyle.Fill, .BackColor = Color.White}
-        Dim fx As Integer = 65
+        txtPassword.Font = Theme.SemiBold(9.5F)
+        txtPassword.Location = New Point(fx + 20, 314)
+        txtPassword.Width = 294
 
-        Dim lblHello As New Label With {
-            .Text = "Selamat Datang", .Font = Theme.UiFont(17.5F, FontStyle.Bold),
-            .ForeColor = Theme.TextDark, .AutoSize = True, .Location = New Point(fx, 56)}
-        Dim lblSub As New Label With {
-            .Text = "Silakan masuk menggunakan akun petugas Anda",
-            .Font = Theme.UiFont(8.75F), .ForeColor = Theme.TextMuted,
-            .AutoSize = True, .Location = New Point(fx + 2, 96)}
+        AddHandler txtUsername.GotFocus, Sub(s, e) SetActiveField(0)
+        AddHandler txtPassword.GotFocus, Sub(s, e) SetActiveField(1)
 
-        Dim lblUser As New Label With {
-            .Text = "Username", .ForeColor = Theme.TextDark,
-            .Font = Theme.SemiBold(8.75F), .AutoSize = True, .Location = New Point(fx + 2, 146)}
-        Dim boxUser As Panel = Theme.WrapInput(txtUsername, 330, 42, ChrW(&HE77B))
-        boxUser.Location = New Point(fx, 170)
-
-        Dim lblPass As New Label With {
-            .Text = "Password", .ForeColor = Theme.TextDark,
-            .Font = Theme.SemiBold(8.75F), .AutoSize = True, .Location = New Point(fx + 2, 226)}
-        Dim boxPass As Panel = Theme.WrapInput(txtPassword, 330, 42, ChrW(&HE72E))
-        boxPass.Location = New Point(fx, 250)
-
-        chkShow.Font = Theme.UiFont(8.5F)
-        chkShow.Location = New Point(fx + 2, 304)
-
-        btnLogin.Height = 44
-        btnLogin.Font = Theme.SemiBold(9.5F)
-        btnLogin.Location = New Point(fx, 344)
+        ' ---- Baris opsi (Tampilkan password & Pengaturan DB) ----
+        chkShow.Font = Theme.UiFont(8.25F)
+        chkShow.Location = New Point(fx, 366)
 
         Dim lnkDb As New LinkLabel With {
-            .Text = "Pengaturan Koneksi Database", .AutoSize = True,
+            .Text = "Pengaturan DB", .AutoSize = True,
             .LinkColor = Theme.TextMuted, .ActiveLinkColor = Theme.Teal,
-            .LinkBehavior = LinkBehavior.HoverUnderline,
-            .Font = Theme.UiFont(8.25F), .Location = New Point(fx + 2, 408)}
+            .BackColor = Color.White, .LinkBehavior = LinkBehavior.HoverUnderline,
+            .Font = Theme.UiFont(8.25F), .Location = New Point(fx + 236, 368)}
         AddHandler lnkDb.LinkClicked, Sub(s, e) BukaPengaturanDb()
 
-        right.Controls.AddRange(New Control() {lblHello, lblSub, lblUser, boxUser, lblPass, boxPass, chkShow, btnLogin, lnkDb})
+        ' ---- Tombol LOGIN (solid Navy) + KELUAR (outline bersih) ----
+        btnLogin.Height = 42
+        btnLogin.Font = Theme.SemiBold(9.0F)
+        btnLogin.Location = New Point(fx, 412)
 
-        Controls.Add(right)
-        Controls.Add(left)
+        btnKeluar.Font = Theme.SemiBold(9.0F)
+        btnKeluar.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225)
+        btnKeluar.FlatAppearance.BorderSize = 1
+        btnKeluar.FlatAppearance.MouseOverBackColor = Color.FromArgb(244, 246, 251)
+        btnKeluar.Location = New Point(fx + 162, 412)
+        Theme.ApplyRounded(btnKeluar, 10)
+        AddHandler btnKeluar.Click, Sub(s, e) DialogResult = DialogResult.Cancel
+
+        Controls.AddRange(New Control() {txtUsername, txtPassword, chkShow, lnkDb, btnLogin, btnKeluar})
 
         AcceptButton = btnLogin
         AddHandler chkShow.CheckedChanged, Sub(s, e) txtPassword.UseSystemPasswordChar = Not chkShow.Checked
         AddHandler btnLogin.Click, Sub(s, e) ProsesLogin()
+
+        ' Animasi smooth masuk (fade + gelombang ilustrasi naik halus)
+        AddHandler introTimer.Tick,
+            Sub(s, e)
+                animT += 0.055F
+                If animT >= 1.0F Then
+                    animT = 1.0F
+                    introTimer.Stop()
+                End If
+                Invalidate()
+            End Sub
+        AddHandler Shown,
+            Sub(s, e)
+                introTimer.Start()
+                txtUsername.Focus()
+            End Sub
         Theme.FadeInForm(Me)
+    End Sub
+
+    Private Sub SetActiveField(idx As Integer)
+        If activeField <> idx Then
+            activeField = idx
+            Invalidate()
+        End If
+    End Sub
+
+    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+        ' Klik area kartu input langsung fokus ke field terkait
+        Dim cardTop As Integer = 224
+        If e.X >= 64 AndAlso e.X <= 394 Then
+            If e.Y >= cardTop AndAlso e.Y < cardTop + 64 Then
+                txtUsername.Focus()
+            ElseIf e.Y >= cardTop + 64 AndAlso e.Y <= cardTop + 128 Then
+                txtPassword.Focus()
+            End If
+        End If
+        MyBase.OnMouseDown(e)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit
+        g.Clear(Color.White)
+
+        Dim eased As Single = DrawUtil.EaseOut(animT)
+        Dim waveShift As Single = (1.0F - eased) * 26.0F
+
+        ' ---- 1. Gelombang Organik Berlapis di Sisi Kanan (persis referensi) ----
+        ' Layer belakang: Soft Sky Blue
+        Using backWave As New GraphicsPath()
+            backWave.StartFigure()
+            backWave.AddLine(370.0F, Height, 370.0F, Height)
+            backWave.AddBezier(
+                370.0F, Height,
+                415.0F, 410.0F + waveShift,
+                545.0F, 370.0F + waveShift,
+                625.0F, 255.0F + waveShift)
+            backWave.AddBezier(
+                625.0F, 255.0F + waveShift,
+                695.0F, 155.0F + waveShift,
+                795.0F, 175.0F + waveShift,
+                848.0F, 82.0F + waveShift)
+            backWave.AddBezier(
+                848.0F, 82.0F + waveShift,
+                878.0F, 30.0F + waveShift,
+                918.0F, 24.0F + waveShift,
+                Width + 4.0F, 30.0F + waveShift)
+            backWave.AddLine(Width + 4.0F, Height, 370.0F, Height)
+            backWave.CloseFigure()
+            Using brBack As New SolidBrush(Color.FromArgb(145, 147, 197, 253))
+                g.FillPath(brBack, backWave)
+            End Using
+        End Using
+
+        ' Layer depan: Gradient Royal Blue -> Deep Royal Navy
+        Using frontWave As New GraphicsPath()
+            frontWave.StartFigure()
+            frontWave.AddLine(418.0F, Height, 418.0F, Height)
+            frontWave.AddBezier(
+                418.0F, Height,
+                465.0F, 435.0F + waveShift,
+                575.0F, 405.0F + waveShift,
+                655.0F, 295.0F + waveShift)
+            frontWave.AddBezier(
+                655.0F, 295.0F + waveShift,
+                728.0F, 195.0F + waveShift,
+                820.0F, 222.0F + waveShift,
+                878.0F, 125.0F + waveShift)
+            frontWave.AddBezier(
+                878.0F, 125.0F + waveShift,
+                908.0F, 76.0F + waveShift,
+                934.0F, 70.0F + waveShift,
+                Width + 4.0F, 72.0F + waveShift)
+            frontWave.AddLine(Width + 4.0F, Height, 418.0F, Height)
+            frontWave.CloseFigure()
+            Using brFront As New LinearGradientBrush(
+                New RectangleF(418.0F, 60.0F, Width - 418.0F, Height - 60.0F),
+                Color.FromArgb(56, 130, 236), Theme.SidebarBack, 115.0F)
+                g.FillPath(brFront, frontWave)
+            End Using
+        End Using
+
+        ' Garis lantai tipis di bawah ilustrasi (persis referensi)
+        Using penBase As New Pen(Color.FromArgb(140, 219, 234, 254), 2.5F)
+            g.DrawLine(penBase, 470.0F, 510.0F, Width - 34.0F, 510.0F)
+        End Using
+
+        ' ---- 2. Ilustrasi Vektor di Atas Gelombang Kanan ----
+        If vectorImg IsNot Nothing Then
+            Dim imgW As Single = 420.0F
+            Dim imgH As Single = 325.0F
+            Dim imgX As Single = Width - imgW - 36.0F
+            Dim imgY As Single = 186.0F + (1.0F - eased) * 18.0F
+            ' Soft translucent halo di belakang ilustrasi biar warna karakter tetap cerah & bersih
+            Using halo As New SolidBrush(Color.FromArgb(42, 255, 255, 255))
+                g.FillEllipse(halo, imgX + 35.0F, imgY + 25.0F, imgW - 70.0F, imgH - 45.0F)
+            End Using
+            g.DrawImage(vectorImg, imgX, imgY, imgW, imgH)
+        End If
+
+        ' ---- 3. Brand Lockup Editorial di Kiri Atas (persis referensi) ----
+        Dim fx As Single = 64.0F
+        Using brNavy As New SolidBrush(Theme.SidebarBack),
+              brCoral As New SolidBrush(Theme.Coral),
+              fBrand As Font = Theme.UiFont(12.5F, FontStyle.Bold),
+              fUnit As Font = Theme.UiFont(7.5F),
+              brMuted As New SolidBrush(Theme.TextMuted)
+            g.FillRectangle(brNavy, fx, 46.0F, 10.0F, 44.0F)
+            g.FillRectangle(brCoral, fx, 82.0F, 10.0F, 8.0F)
+            g.DrawString("APP PERPUS", fBrand, brNavy, fx + 20.0F, 46.0F)
+            g.DrawString(LaporanInfo.Unit.ToUpper(), fUnit, brMuted, fx + 21.0F, 71.0F)
+        End Using
+
+        ' ---- 4. Judul Login + Subjudul + Garis Aksen Pendek ----
+        Using fTitle As Font = Theme.UiFont(22.0F, FontStyle.Bold),
+              fSub As Font = Theme.UiFont(8.5F),
+              brDark As New SolidBrush(Theme.TextDark),
+              brMuted As New SolidBrush(Theme.TextMuted),
+              brNavy As New SolidBrush(Theme.SidebarBack)
+            g.DrawString("Login", fTitle, brDark, fx - 2.0F, 126.0F)
+            g.DrawString("Selamat datang kembali, silakan masuk ke akun Anda.", fSub, brMuted, fx, 170.0F)
+            g.FillRectangle(brNavy, fx, 198.0F, 30.0F, 3.0F)
+        End Using
+
+        ' ---- 5. Kartu Input Bertumpuk (Stacked Card persis referensi!) ----
+        Dim cardRect As New RectangleF(fx, 224.0F, 330.0F, 126.0F)
+        ' Soft elevation shadow
+        Using shP As GraphicsPath = DrawUtil.RoundRect(New RectangleF(fx + 2.0F, 228.0F, 330.0F, 126.0F), 10.0F),
+              shBr As New SolidBrush(Color.FromArgb(16, 11, 42, 107))
+            g.FillPath(shBr, shP)
+        End Using
+        Using cp As GraphicsPath = DrawUtil.RoundRect(cardRect, 10.0F),
+              brW As New SolidBrush(Color.White),
+              penE As New Pen(Theme.CardEdge, 1.0F)
+            g.FillPath(brW, cp)
+            g.DrawPath(penE, cp)
+        End Using
+
+        ' Divider halus di tengah (antara Username & Password)
+        Using penDiv As New Pen(Color.FromArgb(236, 240, 249), 1.0F)
+            g.DrawLine(penDiv, fx + 1.0F, 287.0F, fx + 329.0F, 287.0F)
+        End Using
+
+        ' Garis aksen vertikal Royal Navy di sisi kiri field yang sedang aktif!
+        Dim stripeY As Single = If(activeField = 0, 225.0F, 288.0F)
+        Using brAct As New SolidBrush(Theme.SidebarBack)
+            g.FillRectangle(brAct, fx + 1.0F, stripeY, 4.0F, 61.0F)
+        End Using
+
+        ' Mini label USERNAME & PASSWORD di dalam kartu
+        Using fMini As Font = Theme.SemiBold(7.25F),
+              brLbl As New SolidBrush(Theme.TextMuted),
+              brActLbl As New SolidBrush(Theme.SidebarBack)
+            g.DrawString("USERNAME", fMini, If(activeField = 0, brActLbl, brLbl), fx + 20.0F, 232.0F)
+            g.DrawString("PASSWORD", fMini, If(activeField = 1, brActLbl, brLbl), fx + 20.0F, 295.0F)
+        End Using
+
+        ' ---- 6. Footer Instansi di Kiri Bawah ----
+        Using fFoot As Font = Theme.UiFont(7.75F),
+              brMuted As New SolidBrush(Theme.TextMuted)
+            g.DrawString(LaporanInfo.Universitas & "  •  " & LaporanInfo.Kota, fFoot, brMuted, fx, Height - 44.0F)
+        End Using
     End Sub
 
     Private Sub ProsesLogin()
@@ -161,7 +311,7 @@ Public Class FormLogin
         Catch ex As MySqlException
             Theme.Fail("Tidak dapat terhubung ke database." & vbCrLf & vbCrLf &
                        "Pastikan MySQL berjalan, database '" & Db.DatabaseName & "' sudah di-import, " &
-                       "dan pengaturan koneksi sudah benar (klik 'Pengaturan Koneksi Database')." & vbCrLf & vbCrLf & ex.Message)
+                       "dan pengaturan koneksi sudah benar (klik 'Pengaturan DB')." & vbCrLf & vbCrLf & ex.Message)
         End Try
     End Sub
 
@@ -219,6 +369,16 @@ Public Class FormLogin
                 End Sub
             dlg.ShowDialog(Me)
         End Using
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then
+            introTimer.Stop()
+            introTimer.Dispose()
+            If vectorImg IsNot Nothing Then vectorImg.Dispose()
+            If logoImg IsNot Nothing Then logoImg.Dispose()
+        End If
+        MyBase.Dispose(disposing)
     End Sub
 
 End Class
