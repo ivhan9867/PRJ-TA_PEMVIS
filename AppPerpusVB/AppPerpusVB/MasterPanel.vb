@@ -107,11 +107,11 @@ Public Class MasterPanel
             If c.IsImage Then
                 Dim ic As New DataGridViewImageColumn With {
                     .Name = c.Source, .HeaderText = c.Header,
-                    .ImageLayout = DataGridViewImageCellLayout.Zoom, .Width = 70,
+                    .ImageLayout = DataGridViewImageCellLayout.Zoom, .Width = 76,
                     .AutoSizeMode = DataGridViewAutoSizeColumnMode.None}
                 ic.DefaultCellStyle.NullValue = Nothing
                 grid.Columns.Add(ic)
-                grid.RowTemplate.Height = 60
+                grid.RowTemplate.Height = 72
             Else
                 grid.Columns.Add(New DataGridViewTextBoxColumn With {.Name = c.Source, .HeaderText = c.Header})
             End If

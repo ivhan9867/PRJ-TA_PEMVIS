@@ -145,10 +145,10 @@ Public Class LaporanPanel
             If c.IsImage Then
                 Dim ic As New DataGridViewImageColumn With {
                     .Name = c.Source, .HeaderText = c.Header, .ImageLayout = DataGridViewImageCellLayout.Zoom,
-                    .Width = 70, .AutoSizeMode = DataGridViewAutoSizeColumnMode.None}
+                    .Width = 76, .AutoSizeMode = DataGridViewAutoSizeColumnMode.None}
                 ic.DefaultCellStyle.NullValue = Nothing
                 grid.Columns.Add(ic)
-                grid.RowTemplate.Height = 60
+                grid.RowTemplate.Height = 72
             Else
                 Dim tc As New DataGridViewTextBoxColumn With {.Name = c.Source, .HeaderText = c.Header, .FillWeight = c.Weight * 100.0F}
                 If c.Align = ColAlign.Tengah Then tc.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter
@@ -312,7 +312,7 @@ Public Class LaporanPanel
                         If IsDBNull(raw) Then
                             cells(i) = Nothing
                         Else
-                            cells(i) = BytesToThumb(DirectCast(raw, Byte()), 90, 120)
+                            cells(i) = BytesToThumb(DirectCast(raw, Byte()), 120, 160)
                         End If
                     End If
                     Continue For
@@ -343,7 +343,7 @@ Public Class LaporanPanel
     Private Function FetchThumb(key As String) As Image
         Dim v As Object = Db.Scalar(cfg.ImageSql, Db.P("@id", key))
         If v Is Nothing OrElse IsDBNull(v) Then Return Nothing
-        Return BytesToThumb(DirectCast(v, Byte()), 90, 120)
+        Return BytesToThumb(DirectCast(v, Byte()), 120, 160)
     End Function
 
     ''' <summary>Memuat gambar satu per satu di latar belakang agar tabel langsung tampil.</summary>
